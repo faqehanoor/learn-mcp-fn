@@ -164,6 +164,9 @@ Submit through your **fork**, following [SUBMITTING.md](../SUBMITTING.md). ⛔ D
 
 ***Screenshots***
 
+<img width="1600" height="752" alt="image" src="https://github.com/user-attachments/assets/c0b76dfa-e5b2-4d1e-9e56-ee9e5f25b216" />
+
+
 <img width="1600" height="851" alt="image" src="https://github.com/user-attachments/assets/4bfc8112-e03a-466e-b2bf-8c30e58b6e37" />
 
 <img width="1600" height="762" alt="image" src="https://github.com/user-attachments/assets/4dc72b8f-ccbf-411a-9bc9-9432891612f4" />
