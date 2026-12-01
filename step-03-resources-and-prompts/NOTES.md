@@ -1,208 +1,176 @@
+https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp
+
 # Step 03 — Resources and Prompts: implementation notes
 
-**Status: Phase 4 finalization audit complete. Local tests/typecheck/dry-run pass. Live `/mcp` verified by MCP JSON-RPC audit. Dedicated Step-03 KV. NO production note CRUD. Claude/ChatGPT client verification NOT completed (no browser/UI access in this environment). No screenshots. No fabricated evidence. Not tagged `step-03-done`.**
+**Live `/mcp` URL:** `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp`
+**Live Worker:** `https://learn-mcp-step-03.faqehanoor022.workers.dev` (Cloudflare Worker `learn-mcp-step-03`; version `1e72601d-c06b-46af-ab11-739e69c760a6`, created `2026-12-01T07:38:52.111Z`, 100%)
+**Transport:** MCP Streamable HTTP at `/mcp`; `POST` → 200/202; `GET /mcp` → 405. MCP protocol `2026-07-28` (`server/discover` → `supportedVersions ["2026-07-28"]`); legacy `initialize` → `protocolVersion 2025-11-25`.
+**Server:** `stockroom-inventory-step-03` v`0.0.0`. MCP SDK `@modelcontextprotocol/server` 2.4.0; `agents` 0.34.1; zod 4.6.7. Cloudflare `createMcpHandler` created **once at module scope**, `route: "/mcp"`, `McpServer`, **no `McpAgent`**, no `nodejs_compat`, no in-memory note state, no cross-step imports.
 
-This file records truthful status. The official bootcamp `README.md` in this folder is unchanged. Step 00/01/02 are unchanged. No secrets committed.
+**Status (truthful, nothing fabricated):** Step 03 implementation + tests + typecheck + `wrangler build` + `wrangler deploy --dry-run` pass; deployed (Phase 3); **dedicated Step-03 KV**; **no production note CRUD**; **production KV empty**; **no secrets**; official Step 03 `README.md` unchanged; Steps 00/01/02/04 untouched; **no `step-03-done` tag**; committed as `feat: complete MCP step 03 resources and prompts` and pushed to `origin/main` only (not `upstream`). **Claude (claude.ai/Claude Desktop) verification + `claude.png`, and ChatGPT verification + `chatgpt.png`, are NOT verified here; no screenshots captured; no production `resources/read` success on real data; official completion tag pending.**
 
 ---
 
 ## The three MCP primitives (simple)
 
-- **Tools = actions.** Operations the server performs (e.g. `create_note`, `delete_note`). The **model** chooses when to call; inputs are schema-validated; may have side effects.
-- **Resources = data/context.** Read-only data at a URI. The **app or user** chooses what to attach; here, each note is `note://{id}` returning the note text.
-- **Prompts = reusable prompt templates.** A named message template with optional arguments that a **person** picks; no side effects. Here, `summarize_notes` (optional `tag`).
+- **Tools = actions.** Operations the server performs (e.g. `create_note`, `delete_note`). The **model** chooses when to call; inputs schema-validated; may have side effects.
+- **Resources = data/context.** Read-only data at a URI. The **app or user** chooses what to attach; here each note is `note://{id}` returning the note text.
+- **Prompts = reusable prompt templates.** A named message template with optional arguments that a **person** picks; no side effects. Here `summarize_notes` (optional `tag`).
+
+**Why prompts are rarely used today:** MCP prompts are still in the spec and not deprecated, but few servers use them; reusable procedures are increasingly shipped as **skills over MCP (step 10)**. Skills differ from prompts in who picks them (the model loads a skill when it needs it vs. a person picks a prompt), when they load, and cross-client behavior. Prompts are kept small here to teach the primitive.
+
+### Tool / resource / prompt decision (this server)
+- **`list_notes`, `get_note`, `create_note`, `delete_note` = tools** (actions/reads the **model** triggers; `create`/`delete` have side effects). Kept unchanged from Step 02.
+- **Each note `note://{id}` = resource** (read-only data the **app/user** chooses to attach; no side effects). Same KV data reachable all three ways.
+- **`summarize_notes` = prompt** (a **person** picks it to start a task; instructs the model to use tools + resources; no side effects).
+
+Nothing needs to move; the Step 02 notes tools stay.
+
+---
+
+## Step 03 files (only these are in scope; nothing in Steps 00/01/02/04 touched)
+
+- `src/index.ts` — `makeServer`, 4 unchanged Step 02 tools, `mcp.notify`, `registerNoteResources`, `registerSummarizeNotesPrompt`, `createMcpHandler`.
+- `src/notes-resource.ts` — `note://{id}` template, `resources/list`, `resources/read`, `ResourceNotFoundError`, strict `parseNoteUri`. (Step 03 added.)
+- `src/summarize-notes.ts` — `summarize_notes` prompt + `SummarizeNotesArgs`. (Step 03 added.)
+- `src/notes.ts`, `src/notes-kv.ts` — unchanged Step 02 note schema + KV. `src/bad-tool-design.example.ts` — unchanged Step 02 example.
+- `test/notes.test.ts` (Step 02, 8) + `test/resources-prompts.test.ts` (Step 03, 21).
+- `wrangler.jsonc`, `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.dev.vars.example`, `README.md` (official, **unchanged**), this `NOTES.md`, `evidence/`.
+- Generated `worker-configuration.d.ts` (`wrangler types`) and `node_modules/`, `.wrangler/`, `dist/`, `.dev.vars` are **not committed**.
 
 ---
 
 ## What was implemented (Step 03 only; Step 02 tools preserved)
 
-**Unchanged:** `src/notes.ts`, `src/notes-kv.ts`, KV `NOTES`, note schema, note KV keys `note:{id}`, JSON storage, CRUD semantics, `createMcpHandler` once at module scope, `route: "/mcp"`, `McpServer`, MCP protocol `2026-07-28`, no `McpAgent`, no in-memory note state, no cross-step imports, Worker `learn-mcp-step-03`, no new bindings, no secrets. All four Step 02 tools (`list_notes`, `get_note`, `create_note`, `delete_note`) still work (verified).
+**Unchanged:** `src/notes.ts`, `src/notes-kv.ts`, KV `NOTES`, note schema, note KV keys `note:{id}`, JSON storage, CRUD semantics, `createMcpHandler` once at module scope, `route: "/mcp"`, `McpServer`, no `McpAgent`, no in-memory note state, no cross-step imports, Worker `learn-mcp-step-03`, no new bindings, no secrets. All four Step 02 tools (`list_notes`, `get_note`, `create_note`, `delete_note`) still work (verified locally + live).
 
 **Added `src/notes-resource.ts`:**
-- `note://{id}` `note` resource template registered with `server.registerResource(name, new ResourceTemplate("note://{id}", { list }), config, readCb)`.
-- `resources/list`: every stored note as `note://{id}` (`name`, `title`, `description`, `mimeType: "text/plain"`); non-note KV keys excluded; read-only.
-- `resources/read` `note://{id}`: `contents: [{ uri, mimeType: "text/plain", text: <note.content> }]` — **note text as text/plain**; no KV mutation.
-- Unknown note -> `ResourceNotFoundError` (`-32602`, `data.uri`). Malformed `note://{id}` (empty id, extra path/query/hash, wrong scheme, non-`note://`, trailing slash) -> recoverable `ResourceNotFoundError` (`-32602`); no crash; no KV change.
+- `note://{id}` `note` resource template: `server.registerResource("note", new ResourceTemplate("note://{id}", { list }), config, readCb)`.
+- `resources/list`: every stored note as `note://{id}` (`name`=title, `title`, `description`, `mimeType: "text/plain"`); non-note KV keys excluded; read-only. Empty → `{ resources: [] }`.
+- `resources/read note://{id}`: `contents: [{ uri, mimeType: "text/plain", text: <note.content> }]` — **note text as text/plain**; no KV mutation.
+- Unknown note → `ResourceNotFoundError` (`-32602`, `data.uri`). Malformed `note://{id}` (empty id, extra path/query/hash, wrong scheme, trailing slash, non-`note://`, userinfo/port) → recoverable `ResourceNotFoundError` (`-32602`); no crash; no KV change.
 - `resources/templates/list` returns `note://{id}` (`name: "note"`, `mimeType: "text/plain"`).
 
 **Added `src/summarize-notes.ts`:**
-- `server.registerPrompt("summarize_notes", { argsSchema }, cb)`.
-- `prompts/list` + `prompts/get`. `summarize_notes`, optional **`tag`** string argument (`required: false`, string-only, `.trim().min(1).max(50)`, no other fields; invalid/empty/non-string/extra rejected `-32602`).
-- `prompts/get` returns `messages: [{ role: "user", content: { type: "text", text } }]`; text instructs the model to use notes tools (`list_notes`, `get_note`) + `note://{id}` resources, optionally filtered by `tag`, and summarize; no side effects; no KV mutation.
+- `server.registerPrompt("summarize_notes", { argsSchema }, cb)`. `prompts/list` + `prompts/get`.
+- optional **`tag`** string (`required: false`, `.trim().min(1).max(50)`, strict no-other-fields; invalid/empty/non-string/extra rejected `-32602`; MCP prompt args are string-only).
+- `prompts/get` returns `messages: [{ role: "user", content: { type: "text", text } }]`; instructs model to use `list_notes`, `get_note`, `note://{id}` resources, optionally filtered by `tag`, produce concise accurate summary citing notes, say so if none, don't invent; **no side effects; no KV mutation**.
 
-**Capabilities** advertised on `server/discover`: `resources: { listChanged: true, subscribe: false }`, `prompts: { listChanged: false }`, `tools: { listChanged: false }`.
-
----
-
-## Resource list-changed notifications
-
-- `notifications/resources/list_changed`, emitted **through the handler's notify controls**: `mcp.notify.resourcesChanged()`. (`mcp` = `createMcpHandler(...)`; `StatelessMcpHandler.notify: ServerNotifier`; `ServerNotifier.resourcesChanged(): void`.)
-- Emitted **only after a successful `create_note`** and **only after a successful `delete_note`** (KV write/delete already succeeded). **NOT** emitted on failed operations, invalid input/schema rejection, `NOTE_NOT_FOUND`, reads, `list_notes`/`get_note`, `resources/list`/`resources/read`/`resources/templates/list`, `prompts/*`, or `tools/list`.
-- (The `McpServer.sendResourceListChanged()` API also exists in `@modelcontextprotocol/server@2.4.0`, but we deliberately use the handler-level `mcp.notify`, per official Step 03. `notifications/resources/updated` / per-resource `subscribe` is **not** implemented; `subscribe: false`.)
-- Safe no-op when no subscriber is open.
-
-**Notification limitations (accurate):**
-- **Stateless `createMcpHandler`.** A fresh `McpServer` is built per request; there is no persistent session. `mcp.notify` publishes onto an **in-process `InMemoryServerEventBus`** on **this handler instance** (Cloudflare `agents` `createStatelessMcpHandler` does **not** expose `bus`; `mcp.bus` is not available).
-- The notification **only reaches clients with an open `subscriptions/listen` stream on the SAME handler**, which opted in (`params.notifications.resourcesListChanged: true`); server first sends `notifications/subscriptions/acknowledged`. This is official Step 03's stated caveat. It is fine for this step.
-- **Not cross-instance / not cross-Worker / not durable / not broadcast**; nothing persists across requests; no replay; no delivery guarantee to clients that are not currently listening. A multi-process deployment would need a shared `ServerEventBus`, which the Cloudflare `agents` wrapper does not expose.
-- Clients re-fetch `resources/list` on receipt. Workers KV itself is eventually consistent (up to ~a minute stale); `resources/list`/`resources/read` reflect KV as read.
+**Capabilities** on `server/discover` / `initialize`: `resources: { listChanged: true, subscribe: false }`, `prompts: { listChanged: false }`, `tools: { listChanged: false }`.
 
 ---
 
-## Step 02 preservation
+## Resource list-changed notifications (Step 03)
 
-`src/notes.ts`, `src/notes-kv.ts`, `test/notes.test.ts`, KV schema, CRUD, tool names/schemas/annotations unchanged. `test/notes.test.ts` (8 tests) still passes. No duplicate handlers. No in-memory state. `createMcpHandler` once at module scope; KV read at call time via `cloudflare:workers` `env`. Resources/prompts are read-only and cause **no KV mutation**; notification emission reads nothing and writes nothing to KV.
+- `notifications/resources/list_changed`, emitted **through the handler's notify controls**: `mcp.notify.resourcesChanged()`. `createMcpHandler` → `StatelessMcpHandler.notify: ServerNotifier`; `resourcesChanged(): void`; internally `bus.publish({ kind: "resources_list_changed" })`.
+- Emitted **only after a successful `create_note`** and **only after a successful `delete_note`** (KV write/delete already succeeded). **NOT** emitted on failed operations, invalid input/schema rejection, `NOTE_NOT_FOUND`, `NOTES_STORAGE_ERROR`, reads, `list_notes`/`get_note`, `resources/list`, `resources/read`, `resources/templates/list`, `prompts/*`, `tools/list`. Safe **no-op when no subscriber is open**. Reads/prompts cause no KV mutation; notification emission itself reads/writes nothing to KV.
+- `notifications/resources/updated` / per-resource `subscribe` is **not** implemented; `subscribe: false`. (`McpServer.sendResourceListChanged()` exists in SDK v2.4.0; we deliberately use handler-level `mcp.notify`, per official Step 03.)
+
+### Verified locally (real; `@cloudflare/vitest-plugin` + miniflare local KV + `SELF.fetch`, `mcp.notify.resourcesChanged` spied with `vi.spyOn`)
+- successful `create_note` → `resourcesChanged` called **once**; successful `delete_note` → **once**;
+- failed/invalid `create_note` (schema reject, empty title, extra/forbidden `note_id`, missing `content`, KV error path) → **not called**;
+- failed `delete_note` (already gone, unknown id `NOTE_NOT_FOUND`) → **not called**;
+- reads (`list_notes`, `get_note`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/get`, `prompts/list`, `tools/list`) → **not called**;
+- KV snapshot before/after identical for resource/prompt ops and notification emission.
+
+### Notification limitations (accurate; stateless Workers)
+- **Stateless `createMcpHandler`.** A fresh `McpServer` is built per request; no persistent session; no protocol sessions. `mcp.notify` publishes onto an **in-process `InMemoryServerEventBus`** on **this handler instance**; Cloudflare `agents` `createStatelessMcpHandler` does **not** expose `bus` (`mcp.bus` unavailable); no `ServerEventBus` injection.
+- The notification **only reaches clients with an open `subscriptions/listen` stream on the SAME handler instance**, opted in (`params.notifications.resourcesListChanged: true`); server first sends `notifications/subscriptions/acknowledged`. **Not cross-instance / not cross-Worker / not durable / not broadcast**; nothing persists across requests; no replay; no delivery guarantee to clients not currently listening. A multi-process deployment would need a shared `ServerEventBus`, which the Cloudflare `agents` wrapper does not expose. Fine for this step.
+- Clients re-fetch `resources/list` on receipt. **Workers KV is eventually consistent (up to ~a minute stale);** `resources/list`/`resources/read` reflect KV as read at call time.
+- **`subscriptions/listen` read-only live check (production, no CRUD):** `POST` `subscriptions/listen` `params.notifications.resourcesListChanged=true` → `200 text/event-stream`, `event: message`, `notifications/subscriptions/acknowledged` with `notifications.resourcesListChanged=true` + `_meta.io.modelcontextprotocol/subscriptionId`. **No `notifications/resources/list_changed` observed** because no production note was created (production CRUD forbidden) and production KV is empty.
+- **Honest test boundary:** list-changed **emission** is verified by spying `mcp.notify.resourcesChanged`. End-to-end SSE **delivery** on `subscriptions/listen` is **not** asserted inside `@cloudflare/vitest-plugin` (Cloudflare Workers forbids accessing an I/O stream created in one request handler from a different request — "Cannot perform I/O on behalf of a different request"); delivery is provided by `@modelcontextprotocol/server` `ServerNotifier` + `listenRouter`. The `subscriptions/listen` **ack** was verified live read-only. **No fabricated subscription tests. No live `subscriptions/listen` end-to-end `list_changed` test on production; no Claude/ChatGPT listen test.**
 
 ---
 
 ## Automated tests (local; no production CRUD)
 
-`npm test` (`vitest run`, `@cloudflare/vitest-plugin` + miniflare local KV + `SELF.fetch`, protocol `2026-07-28`, `MCP-Protocol-Version` + `Mcp-Method` + `Mcp-Name` headers + `_meta`, local `env.NOTES`, `clearNotes` `beforeEach`). **29 tests, 2 files, all passing.**
+`npm test` (`vitest run`, `@cloudflare/vitest-plugin` + miniflare local KV + `SELF.fetch`, protocol `2026-07-28`, `MCP-Protocol-Version` + `Mcp-Method` + `Mcp-Name` headers + `_meta`, local `env.NOTES`, `clearNotes` `beforeEach`, KV snapshot no-mutation checks). **29 tests, 2 files, all passing.**
 
 - `test/notes.test.ts` (Step 02, 8): unchanged.
-- `test/resources-prompts.test.ts` (Step 03, 21):
-  - `resources/list` empty before; note `note://{note_id}` after `create_note`; removed after `delete_note`; URI correctness; `mimeType text/plain`.
-  - `resources/read` correct note text; text/plain; `uri`; unknown id `-32602`; malformed `note://{id}` `-32602` (no crash; no KV change); read-only (no KV mutation).
-  - `resources/templates/list` `note://{id}`; template list callback; matching read.
-  - `prompts/list` `summarize_notes` optional `tag` `required:false`; `prompts/get` no-arg + no-`arguments`; `prompts/get` with `tag`; instructs to use notes tools + `note://{id}` resources; no side effects; invalid tag / extra / non-string rejected; no KV mutation.
-  - list-changed: `mcp.notify.resourcesChanged` once on successful create; once on successful delete; not on reads; not on failed/invalid create; not on failed delete; not on missing note.
-  - Step 02 tools still listed: `create_note`, `delete_note`, `get_note`, `list_notes`.
-
-**No unwanted KV mutation** from resource/prompt operations (KV snapshot before/after). No notification on no-op/failed ops.
-
-**Notification test detail (honest):** list-changed **emission** is verified by spying `mcp.notify.resourcesChanged` (`vi.spyOn`). End-to-end SSE delivery on `subscriptions/listen` is **not** asserted inside `@cloudflare/vitest-plugin` because Cloudflare Workers forbids accessing an I/O stream created in one request handler from a different request ("Cannot perform I/O on behalf of a different request"); a `subscriptions/listen` request **does** return `200 text/event-stream` + `notifications/subscriptions/acknowledged` with `resourcesListChanged: true`. Delivery to listeners is provided by `@modelcontextprotocol/server` `ServerNotifier` + `listenRouter`. **No fabricated test results.**
+- `test/resources-prompts.test.ts` (Step 03, 21): see `evidence/npm-test-verbose.txt`. Covers resources/list before/after create+delete; URI `note://{note_id}`; text/plain; resources/read note text not wrapper; unknown `-32602`; malformed `-32602` no crash no KV change; read-only no KV mutation; `note://{id}` template + list callback + matching read; `prompts/list` optional `tag required:false`; `prompts/get` no-arg/no-`arguments`/with `tag`; instructs tools+resources; no side effects; invalid tag/extra/non-string rejected; no KV mutation; list-changed (create once; delete once; not on reads; not on failed/invalid create; not on failed/missing delete); Step 02 tools remain.
 
 ---
 
-## Verification performed (real, local)
+## Verification performed (real; local + live; nothing fabricated)
 
-- `npm run typecheck` -> `wrangler types && tsc`, **TypeScript strict, passes** (also `wrangler types` regenerates `worker-configuration.d.ts`, `NOTES: KVNamespace`).
-- `npm test` -> **29 passed (2 files)**.
-- `wrangler deploy --dry-run` -> **bundle builds; `--dry-run: exiting now.`; NOT deployed**; `env.NOTES (58dcb5ef66c4447baf17d4d3a9631c0d) KV Namespace`.
-- `wrangler dev` local (`KV Namespace mode local`) + **MCP Inspector `@modelcontextprotocol/inspector` 2.17.0** (CLI; `npx @modelcontextprotocol/inspector --cli ... --transport http`):
-  - `initialize` -> `capabilities.resources.listChanged=true`, `subscribe=false`, `prompts.listChanged=false`, `tools.listChanged=false`; `protocolVersion 2025-11-25` (Inspector's legacy `initialize`; server also supports 2026-07-28 `server/discover`); server `stockroom-inventory-step-03`.
-  - `tools/list` -> `create_note`, `delete_note`, `get_note`, `list_notes`.
-  - `resources/list` -> `{ resources: [] }` (no production KV; local empty).
-  - `resources/templates/list` -> `note://{id}`.
-  - `prompts/list` -> `summarize_notes`, optional `tag`.
-  - `prompts/get summarize_notes` -> user message; `prompts/get --prompt-args tag=sales` -> tagged variant.
-  - `GET /mcp` -> 405; `POST /mcp` -> 200/202. No production calls.
-- Protocol-level `server/discover` (2026-07-28, `_meta`) verified in automated tests/local runs: `supportedVersions ["2026-07-28"]`, `resources.listChanged=true`, `subscribe=false`, `prompts.listChanged=false`, `tools.listChanged=false`.
-- **Not verified:** claude.ai, Claude Desktop, ChatGPT, real MCP Inspector web UI; **no screenshots**; **no `claude.png`/`chatgpt.png`**. (Phase 3 separately verifies the **live** `/mcp`; see below. Local Phase-2 results above remain accurate.)
+**Local (Step 03 only):**
+- `npm test` → **29 passed (2 files)**. `evidence/npm-test.txt`, `evidence/npm-test-verbose.txt`.
+- `npm run typecheck` → `wrangler types && tsc`, **TypeScript strict, passes**; `wrangler types` regenerates `worker-configuration.d.ts` (`NOTES: KVNamespace`). `evidence/typecheck.txt`.
+- `npx wrangler build` → **builds**; `npx wrangler deploy --dry-run` → **builds; `--dry-run: exiting now.`; NOT deployed**; `env.NOTES (58dcb5ef66c4447baf17d4d3a9631c0d) KV Namespace`; bundle `1252.80 KiB / gzip 217.86 KiB`. `evidence/wrangler-build.txt`, `evidence/wrangler-dry-run.txt`.
+- Previously also verified via `wrangler dev` (local `KV Namespace mode local`) + **MCP Inspector `@modelcontextprotocol/inspector` 2.17.0** (CLI `--transport http`): `initialize`, `tools/list`, `resources/list` `{resources:[]}`, `resources/templates/list`, `prompts/list`, `prompts/get` (±`tag`), `GET /mcp`→405; no production calls. (Phase 2.)
 
----
-
-## Deployment readiness / blockers
-
-- ✅ Code + tests + typecheck + `wrangler deploy --dry-run` pass locally; no secrets; `.dev.vars.example` only; no `.dev.vars`.
-- ✅ Official Step 03 `README.md` unchanged; Step 00/01/02 unchanged; no `README` edits; no commit/push/tag.
-- ✅ **Deployment blocker resolved:** Step 03 now has its OWN dedicated KV namespace; no longer inherits Step-02 KV.
-- ✅ Code + tests + typecheck + `wrangler deploy --dry-run` re-passed after deployment.
+**Live `/mcp` (real MCP JSON-RPC over HTTPS; read-only; no production CRUD; nothing fabricated)** — `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp`; full raw transcript `evidence/live-transcript.json`; deployment `evidence/deployments.txt`:
+- `server/discover` → 200 app/json; `supportedVersions ["2026-07-28"]`; `resources.listChanged=true, subscribe=false`; `prompts.listChanged=false`; `tools.listChanged=false`; `_meta.io.modelcontextprotocol/serverInfo stockroom-inventory-step-03 v0.0.0`.
+- `initialize` (2025-11-25) → 200 SSE; same caps; server `stockroom-inventory-step-03`.
+- `tools/list` → `list_notes`, `get_note`, `create_note`, `delete_note`.
+- `resources/list` → `{ "resources": [] }` (production KV empty; no CRUD).
+- `resources/templates/list` → `note://{id}` (`name note`, `mimeType text/plain`).
+- `prompts/list` → `summarize_notes`, optional `tag required:false`.
+- `prompts/get summarize_notes` (no arg / no `arguments` / `tag=sales`) → user message; tagged variant `tagged "sales"`. invalid `tag=""`/extra `foo` → `-32602`. no KV.
+- `resources/read note://00000000-0000-4000-8000-000000000000` → `-32602` not found `data.uri`. malformed `note://` → `-32602`. wrong scheme `foo://x` → `-32602`. no KV change.
+- `subscriptions/listen` → `200 text/event-stream` + `notifications/subscriptions/acknowledged`. `evidence/subscriptions-listen-ack.json`.
+- `GET /mcp` → `405`; `POST /mcp` → `200/202`.
+- `npx wrangler kv key list --namespace-id 58dcb5ef66c4447baf17d4d3a9631c0d` → `[]`. `evidence/production-kv-keys.txt`.
 
 ---
 
-## Phase 3 — Deploy & Verify (REAL results; nothing fabricated)
+## Phase 4 — Finalization (REAL; nothing fabricated)
 
-**Deployed.** Worker **`learn-mcp-step-03`**. **Live URL `https://learn-mcp-step-03.faqehanoor022.workers.dev`**; **`/mcp` = `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp`**. `wrangler deploy` -> `Uploaded learn-mcp-step-03`, `Deployed learn-mcp-step-03`, version `1e72601d-c06b-46af-ab11-739e69c760a6`, Worker startup 67 ms, bundle `1252.80 KiB / gzip 217.86 KiB`. (Version id from that deploy; re-run `wrangler deploy` for a new one.)
-
-### Dedicated KV namespace (NOT Step 02 KV)
-
-- Created **NEW dedicated Cloudflare KV namespace `learn-mcp-step-03-notes`, id `58dcb5ef66c4447baf17d4d3a9631c0d`** via `wrangler kv namespace create learn-mcp-step-03-notes`.
-- `wrangler kv namespace list` before create showed only Step-02 `NOTES` `89bc0b6f2868429180861cfb98cbc42a`; after create shows both; **Step 03 uses `58dcb5ef66c4447baf17d4d3a9631c0d`, NEVER Step 02's `89bc0b6f2868429180861cfb98cbc42a`.**
-- Updated **ONLY Step 03 `wrangler.jsonc`** `kv_namespaces`: `binding NOTES`, `id 58dcb5ef66c4447baf17d4d3a9631c0d`. Step 00/01/02 `wrangler.jsonc` untouched. No `wrangler kv key put`; **no production note CRUD**. Fresh namespace -> empty. KV id is not a secret.
-- `wrangler types` regenerated `worker-configuration.d.ts` (`NOTES: KVNamespace`); `typecheck` passes; `wrangler deploy --dry-run` shows `env.NOTES (58dcb5ef66c4447baf17d4d3a9631c0d)`. No `nodejs_compat` change; `learn-mcp-step-03`; no secrets.
-
-### Live `/mcp` verification (REAL; no production note CRUD; nothing fabricated)
-
-Verified via **raw MCP JSON-RPC POST** + **MCP Inspector CLI `@modelcontextprotocol/inspector@2.17.0`** against `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp`:
-
-- **`initialize`** -> `protocolVersion 2025-11-25`, `capabilities.resources.listChanged=true`, `subscribe=false`, `prompts.listChanged=false`, `tools.listChanged=false`, `serverInfo stockroom-inventory-step-03`. SSE `event: message` + `data`. (Inspector uses legacy `initialize`.)
-- **`server/discover`** (2026-07-28 `_meta io.modelcontextprotocol/protocolVersion + clientCapabilities`, `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method`) -> `application/json`, `supportedVersions ["2026-07-28"]`, same `listChanged/subscribe` caps.
-- **`tools/list`** -> `list_notes`, `get_note`, `create_note`, `delete_note`.
-- **`resources/list`** -> `{ "resources": [] }` (production KV empty; no notes; no CRUD).
-- **`resources/templates/list`** -> `note://{id}` (`name note`, `mimeType text/plain`).
-- **`prompts/list`** -> `summarize_notes`, optional `tag` `required:false`.
-- **`prompts/get summarize_notes`** -> user message; **`prompts/get --prompt-args tag=sales`** -> tagged variant. (`Mcp-Name: summarize_notes`.) Safe; no KV.
-- **`resources/read`** `note://00000000-0000-4000-8000-000000000000` -> recoverable `-32602` not found. **Successful `resources/read` NOT verified on production** (no safe production test data; creating production notes forbidden); verified in local miniflare tests. (`Mcp-Name: <uri>`.) No production note created/deleted.
-- `GET /mcp` -> 405; `POST /mcp` -> 200/202.
-
-### Re-run after deploy
-
-`npm test` -> **29 passed (2 files)**; `npm run typecheck` -> `wrangler types && tsc` **pass**; `wrangler deploy --dry-run` -> **builds; NOT deployed**; `env.NOTES (58dcb5ef66c4447baf17d4d3a9631c0d)`.
-
-### Screenshots
-
-**No screenshots captured.** No screenshot/browser UI tool is available; **no `claude.png`/`chatgpt.png`**; nothing fabricated.
-
-### Remaining blockers / not verified
-
-- **No Claude/ChatGPT verification** (claude.ai, Claude Desktop, ChatGPT custom MCP not accessed); no screenshots; no `step-03-done` tag; no submission; **no commit/push**.
-- **No production note CRUD**; production KV remains empty; `resources/read` success not verified on production (no safe test data; forbidden to create).
-- **No `notifications/resources/updated`; `subscribe:false`; list-changed reaches only open `subscriptions/listen` on same handler; not cross-instance; `mcp.bus` not exposed; KV eventually consistent.**
-- **No live `subscriptions/listen` end-to-end assertion on production**; verified locally + SDK semantics; no Claude/ChatGPT listen test.
-- **No real Claude/ChatGPT screenshots or evidence.**
-
----
-
-## Phase 4 — Finalization audit (REAL; nothing fabricated)
-
-**Date:** 2026-12-01 (environment date). **Scope:** Step 03 only (`step-03-resources-and-prompts/`). Unrelated untracked files preserved: `step-00-readiness-check/NOTES.md`, `step-01-hello-world/worker-configuration.d.ts`.
+**Scope:** Step 03 only. Unrelated untracked files **preserved** (not staged): `step-00-readiness-check/NOTES.md`, `step-01-hello-world/worker-configuration.d.ts`, plus Step-03 generated `step-03-resources-and-prompts/worker-configuration.d.ts`. Steps 00/01/02/04 untouched.
 
 ### Pre-flight audit
+- Read `AGENTS.md` + official Step 03 `README.md`. Follows bootcamp rules (TypeScript strict; `createMcpHandler` once; `/mcp`; no `McpAgent`; no `nodejs_compat`; KV notes; no cross-step imports; README unchanged; notes in NOTES.md; no pull request to upstream).
+- Git (start): branch `main`, `origin/main`, HEAD `0292cfdd25f175867abe28ce3b9c0a1dda59cb86`, up to date. `origin=https://github.com/faqehanoor/learn-mcp-fn.git`, `upstream=https://github.com/panaversity/learn-mcp.git`. Work pushed to **origin/main only**; **never upstream**.
+- **Dedicated KV confirmed:** Step 03 `wrangler.jsonc` `NOTES` = `58dcb5ef66c4447baf17d4d3a9631c0d` (`learn-mcp-step-03-notes`). **Step 02 KV `89bc0b6f2868429180861cfb98cbc42a` is NOT used in Step 03** (only mentioned in NOTES). Step 00/01/02/04 `wrangler.jsonc` untouched. KV id is not a secret.
+- **Deployed Worker URL** `https://learn-mcp-step-03.faqehanoor022.workers.dev`, `/mcp`; current deployment version `1e72601d-c06b-46af-ab11-739e69c760a6`. Live verified. No new deploy in Phase 4.
+- No `node_modules/`, `.wrangler/`, `dist/`, `.dev.vars`, `.env`, secrets, `claude.png`, `chatgpt.png`. `.dev.vars.example` only. Official `README.md` unchanged. No generated junk staged. `evidence/` directory inspected/created inside Step 03.
 
-- Read `AGENTS.md` and official Step 03 `README.md`. Confirmed Step 03 follows the bootcamp rules: TypeScript strict, `createMcpHandler` once at module scope, `route: "/mcp"`, no `McpAgent`, no `nodejs_compat`, KV for notes, no cross-step imports, README unchanged.
-- Git: branch `main`, up to date with `origin/main`, HEAD `0292cfdd25f175867abe28ce3b9c0a1dda59cb86` before this finalization commit. Remotes: `origin=https://github.com/faqehanoor/learn-mcp-fn.git`, `upstream=https://github.com/panaversity/learn-mcp.git`.
-- Step 03 files are the intended implementation/test/config/docs set; `node_modules/`, `.wrangler/`, `dist/`, `.dev.vars` are absent/ignored. No `claude.png`/`chatgpt.png` present.
-- Dedicated KV confirmed: Step 03 `wrangler.jsonc` uses `NOTES` binding `58dcb5ef66c4447baf17d4d3a9631c0d` (`learn-mcp-step-03-notes`). Step 02 uses `89bc0b6f2868429180861cfb98cbc42a` — different, not reused.
+### Client verification (honest; no fabrication)
+- **Claude — two distinct things, don't conflate:**
+  1. **Claude Code CLI (genuine, verified):** `claude` **2.1.332**. Official supported MCP connector procedure: `claude mcp add --transport http stockroom-step03 https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp --scope user`. `claude mcp list` → `stockroom-step03: https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp (HTTP) - ✔ Connected`; `claude mcp get stockroom-step03` → `Status: ✔ Connected`, `Type: http`. Genuine **connection + health check**. Server/tool discovery at protocol level verified (`server/discover`, `tools/list`, `resources/*`, `prompts/*`). Server config added to user scope (outside repo) and **removed** afterward. `evidence/claude-code-mcp-list.txt`. **Limitation:** Claude Code is **not logged in** here (`claude auth status` → `loggedIn:false, authMethod:none`; no `ANTHROPIC_API_KEY`); `claude -p "..."` → `Not logged in · Please run /login`. So **model-driven** Claude discovery/tool-calls **not** run. `evidence/claude-code-auth-status.txt`, `evidence/claude-code-not-logged-in.txt`.
+  2. **claude.ai / Claude Desktop connector UI: NOT VERIFIED.** No Claude.ai/Claude Desktop session in this environment. **No `claude.png`.** Manual steps: Claude Desktop/claude.ai → Settings → **Connectors** → **Add custom connector** → URL `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp` → confirm `list_notes/get_note/create_note/delete_note` discovered → confirm note resources / `note://{id}` template + a note attached/read → confirm `summarize_notes` appears + runs (±`tag`) → capture `claude.png` showing a note attached as resource + prompt run (crop secrets). (Or use MCP Inspector web UI + screenshot, which official README allows.)
+- **ChatGPT: NOT VERIFIED.** No ChatGPT UI / custom-app workflow in this environment; no ChatGPT CLI; no `chatgpt.png`. Manual steps: ChatGPT → **Apps / connectors** (formerly **Plugins / developer mode**) → **custom MCP server** → add `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp` → verify tool discovery + calls → check how ChatGPT exposes **resources** and **prompts** (support varies; record actual behavior; some clients show tools only / resources as attachable / prompts in menu) → capture `chatgpt.png` or document limitation in NOTES. (MCP Inspector can be used as fallback per official README.)
+- **Screenshots:** a screen-capture mechanism exists on this Windows host (`System.Windows.Forms` `CopyFromScreen`, and Chrome/Edge headless `--screenshot`; repo `step-02-tool-design/evidence/capture-screen.ps1` pattern), and official README permits MCP Inspector screenshots. **However, no genuine screenshot of Claude verifying this server (note attached as resource + prompt run) or of ChatGPT verifying this server could be produced; nothing fabricated. No `claude.png` / `chatgpt.png` saved.** No screenshot-bearing client UI session available.
 
-### Live `/mcp` verification (real MCP JSON-RPC over HTTPS; no production CRUD)
+### Production resources/read (Phase C; no production CRUD)
+- Production KV is **empty**: `npx wrangler kv key list --namespace-id 58dcb5ef66c4447baf17d4d3a9631c0d` → `[]`. No production notes created/deleted; **no production CRUD used to make test data.**
+- `resources/list` production → `{ resources: [] }`. `resources/templates/list` production → `note://{id}`. Production `resources/read` on a **nonexistent** `note://<zero-uuid>` / malformed / wrong-scheme → recoverable `-32602`, no crash, no KV change.
+- **Production `resources/read` SUCCESS on a real existing note is UNVERIFIED** (no safe production resource; creating one is forbidden). **Local successful `resources/read` evidence kept:** `test/resources-prompts.test.ts` `resources/read returns the note text as text/plain`, `resources/read returns note text, not title/tags wrapper`; `evidence/npm-test-verbose.txt`. (See Phase C.)
 
-Endpoint: `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp`
+### Notifications (Phase D; inspection + local tests)
+- Inspected `src/index.ts`, `src/notes-resource.ts`, `test/resources-prompts.test.ts`, and `@modelcontextprotocol/server` `listenRouter`/`serverEventBus`. `mcp.notify.resourcesChanged()` only after successful `create_note`/`delete_note`. See above + `evidence/npm-test-verbose.txt`.
+- Locally verified (real tests): successful create → `notifications/resources/list_changed` (`resourcesChanged` called once); successful delete → once; **failed operations do not trigger; reads do not trigger.** **No fabricated subscription tests.** End-to-end SSE delivery not asserted in vitest (Workers I/O isolation); `subscriptions/listen` **ack** verified read-only live. **Stateless-Workers limitations documented** above.
 
+### Quality checks (Step 03 only; Phase E)
 | Check | Result |
 | --- | --- |
-| `initialize` | 200 SSE; `protocolVersion 2025-11-25`; capabilities `tools.listChanged=false`, `resources.listChanged=true, subscribe=false`, `prompts.listChanged=false`; server `stockroom-inventory-step-03 v0.0.0` |
-| `tools/list` | 4 tools: `list_notes`, `get_note`, `create_note`, `delete_note` with expected schemas/annotations |
-| `resources/list` | `{ "resources": [] }` (production KV empty; no CRUD performed) |
-| `resources/templates/list` | `note://{id}` template (`name: note`, `mimeType: text/plain`) |
-| `prompts/list` | `summarize_notes` with optional `tag` (`required:false`) |
-| `prompts/get summarize_notes` | User message instructs use of `list_notes`/`get_note` and `note://{id}` resources; no side effects |
-| `resources/read note://00000000-0000-4000-8000-000000000000` | Recoverable `-32602`, "Note ... was not found", `data.uri` present; no crash; no KV change |
+| `npm test` | **PASS** — 2 files, 29 tests passed (`evidence/npm-test.txt`) |
+| `npm run typecheck` | **PASS** — `wrangler types && tsc` (`evidence/typecheck.txt`) |
+| `npx wrangler build` | **PASS** — bundle 1252.80 KiB / gzip 217.86 KiB (`evidence/wrangler-build.txt`) |
+| `npx wrangler deploy --dry-run` | **PASS** — `--dry-run: exiting now.`; `env.NOTES (58dcb5ef66c4447baf17d4d3a9631c0d)`; **not deployed** (`evidence/wrangler-dry-run.txt`) |
+| Review git diff | tracked changes scoped to `step-03-resources-and-prompts/`; reviewed staged diff + filenames |
+| Secrets / `.dev.vars` | none; `.dev.vars.example` only; no `.env`; no `CLOUDFLARE_API_TOKEN`/`ANTHROPIC_API_KEY`; no `node_modules`/`.wrangler`/`dist`/generated `worker-configuration.d.ts` staged |
+| Official README untouched | `step-03-resources-and-prompts/README.md` tracked, no diff |
+| Step 02 KV ID not used | `89bc0b6f2868429180861cfb98cbc42a` not referenced as Step-03 binding; Step-03 uses `58dcb5ef66c4447baf17d4d3a9631c0d` |
+| Unrelated files preserved | Steps 00/01/02/04 unchanged; unrelated untracked files not staged |
 
-**Not verified on production:** successful `resources/read` for an existing note (production KV empty; creating production notes is forbidden). Successful resource read is verified by local miniflare tests.
+### Evidence (`step-03-resources-and-prompts/evidence/`; real captured output, no fabrication)
+`README.md`, `npm-test.txt`, `npm-test-verbose.txt`, `typecheck.txt`, `wrangler-build.txt`, `wrangler-dry-run.txt`, `deployments.txt`, `live-transcript.json`, `subscriptions-listen-ack.json`, `production-kv-keys.txt`, `claude-code-mcp-list.txt`, `claude-code-auth-status.txt`, `claude-code-not-logged-in.txt`.
 
-### Client verification (honest)
+---
 
-- **Claude (claude.ai / Claude Desktop): NOT VERIFIED.** This environment has no Claude UI/browser/MCP connector session and no screenshot capture tool. I did not fabricate connection status or screenshots.
-  - Manual steps: Claude Desktop/claude.ai → add custom MCP connector/server URL `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp` (supported remote MCP connector flow) → confirm tools `list_notes/get_note/create_note/delete_note` discovered → confirm resources list shows notes / `note://{id}` template and a note can be attached/read → confirm `summarize_notes` prompt appears and runs (with and without `tag`) → capture `claude.png` showing a note attached as resource and prompt run.
-- **ChatGPT (custom MCP server / Apps/Plugins flow): NOT VERIFIED.** No ChatGPT UI/browser access in this environment. I did not fabricate connection status or screenshots.
-  - Manual steps: ChatGPT → Apps/connectors/custom MCP server → add `https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp` → verify tool discovery/calls → check how ChatGPT exposes resources/prompts (support varies; record actual behavior) → capture `chatgpt.png` or document limitation in NOTES.
+## Remaining official checklist items (NOT fulfilled; tag pending)
 
-### Notifications (inspection + local tests)
+Official Step 03 `README.md` `## Submission checklist` requires, in addition to what is verified here:
 
-- Implementation: `mcp.notify.resourcesChanged()` called only after successful `create_note` and successful `delete_note` in `src/index.ts`. Reads/failed ops do not call it.
-- Local tests verify: emit on successful create; emit on successful delete; no emit on reads/list/resources/prompts; no emit on invalid/failed create; no emit on failed/missing delete. `mcp.notify.resourcesChanged` is spied (`vi.spyOn`).
-- Limitation: stateless handler, in-process bus, delivery only to open `subscriptions/listen` streams on same handler instance; not cross-instance/durable/broadcast. End-to-end SSE delivery not asserted in vitest due Workers I/O isolation; no live subscription test performed.
+- [ ] **Works in claude.ai or Claude Desktop** — **not verified here.** (Claude Code CLI connection verified; claude.ai/Claude Desktop UI not accessed.) Manual steps above.
+- [ ] **Works in ChatGPT (custom MCP server), or NOTES records how ChatGPT shows resources/prompts today** — **not verified here.** Manual steps above. ChatGPT resource/prompt support not recorded from a real session.
+- [ ] **`claude.png` and `chatgpt.png` committed in this step's folder** showing a note attached as a resource and a prompt being run in **Claude** and **ChatGPT** (or MCP Inspector) — **MISSING. No genuine screenshots; nothing fabricated.** No `claude.png`, no `chatgpt.png`.
+- [ ] **Production `resources/read` success on a real note** — **not verified on production** (production KV empty; production CRUD forbidden); verified locally. (Not a standalone official checklist line, but a Phase C honesty item.)
+- [ ] **Submitted through the form** (https://forms.gle/u1m8F7UjDJxk3J9M6) — outside this environment; user's own action in own fork.
+- [ ] Fork synced with bootcamp repo — user action; not verified.
+- [ ] **`step-03-done` tag** — **NOT created.** See TAG RULE below.
 
-### Quality checks (Step 03 only)
+**TAG RULE (applied):** `step-03-done` is **not** created because official completion requirements are **not** all genuinely fulfilled — Claude (claude.ai/Claude Desktop) verification, ChatGPT verification, `claude.png`, `chatgpt.png`, production `resources/read` success, and end-to-end `subscriptions/listen` delivery evidence remain missing. **Truthful implementation milestone pushed to `origin/main` only; official completion tag left pending.** (This task's requested commit message `feat: complete MCP step 03 resources and prompts` ≠ creating the `step-03-done` tag.)
 
-| Check | Result |
-| --- | --- |
-| `npm test` | **PASS** — 2 files, 29 tests passed |
-| `npm run typecheck` | **PASS** — `wrangler types && tsc` |
-| `npx wrangler deploy --dry-run` | **PASS** — bundle 1252.80 KiB / gzip 217.86 KiB; `env.NOTES (58dcb5ef66c4447baf17d4d3a9631c0d)`; `--dry-run: exiting now.` |
-| `git diff` (tracked) | No tracked changes before staging |
-| Secrets / `.dev.vars` | No `.dev.vars`; `.dev.vars.example` only; no secrets in staged files |
-| Official README | `step-03-resources-and-prompts/README.md` unchanged (tracked, no diff) |
-| Step 02 KV ID | Not used in Step 03; Step 03 uses `58dcb5ef66c4447baf17d4d3a9631c0d` |
-| Unrelated files | Preserved untracked: `step-00-readiness-check/NOTES.md`, `step-01-hello-world/worker-configuration.d.ts` |
-
-### Remaining official checklist blockers (do not tag `step-03-done`)
-
-- [ ] Works in claude.ai or Claude Desktop — **not verified here**
-- [ ] Works in ChatGPT (custom MCP server), or NOTES records how ChatGPT shows resources/prompts today — **not verified here**
-- [ ] `claude.png` and `chatgpt.png` committed in this step's folder — **missing**
-- [ ] Tagged `step-03-done` and pushed — **NOT done** (blocked by missing client verification/screenshots)
-- [ ] Submitted through form — outside this environment
-
-**Tag rule:** No `step-03-done` tag created. This commit is a truthful implementation milestone only.
+**Notes policy:** This NOTES.md is a learner write-up; official `README.md`, `AGENTS.md`, `SUBMITTING.md`, root `README.md`, `.claude/skills/` not edited; no secrets.
