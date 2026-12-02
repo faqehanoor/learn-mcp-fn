@@ -174,3 +174,9 @@ Official Step 03 `README.md` `## Submission checklist` requires, in addition to 
 **TAG RULE (applied):** `step-03-done` is **not** created because official completion requirements are **not** all genuinely fulfilled — Claude (claude.ai/Claude Desktop) verification, ChatGPT verification, `claude.png`, `chatgpt.png`, production `resources/read` success, and end-to-end `subscriptions/listen` delivery evidence remain missing. **Truthful implementation milestone pushed to `origin/main` only; official completion tag left pending.** (This task's requested commit message `feat: complete MCP step 03 resources and prompts` ≠ creating the `step-03-done` tag.)
 
 **Notes policy:** This NOTES.md is a learner write-up; official `README.md`, `AGENTS.md`, `SUBMITTING.md`, root `README.md`, `.claude/skills/` not edited; no secrets.
+
+## Reflection
+
+- **Learned:** the three MCP primitives differ by who chooses: the model chooses tools, the app or user chooses resources, and the user chooses prompts. A resource is read-only data at a URI (`note://{id}`), and a list-changed notification only reaches clients listening on that same handler instance.
+- **Hard:** proving Step 03 without production CRUD. Production KV was empty, so resource reads were verified against local miniflare KV plus live read-only calls, and end-to-end `subscriptions/listen` delivery was blocked by Workers' per-request I/O isolation, so I recorded it as a documented gap instead of claiming it.
+- **Next on my own:** read the MCP resources specification's subscriptions section and the Cloudflare `agents` `ServerNotifier`/`listenRouter` source to understand how a shared event bus could deliver `notifications/resources/list_changed` across requests, at modelcontextprotocol.io and in the installed `agents` package.
