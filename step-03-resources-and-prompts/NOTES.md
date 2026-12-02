@@ -202,6 +202,17 @@ Recorded separately from the **earlier actual Claude connector result above**, w
 - **This is a Claude connector limitation; it does not prove the server lacks these features.** Server-side Step-03 support remains verified separately below (local tests + MCP Inspector + read-only live checks); Claude client exposure is not full Claude verification.
 - **No screenshot claim is made from this latest verification.** No screenshot path is invented; no screenshot was created or fabricated. (This note does not rely on any `claude.png`.)
 
+### Current Claude `summarize_notes` test (actual user-provided result; read-only; NOT full Claude verification)
+
+Recorded separately from the earlier Claude records above; nothing in the earlier records is erased or rewritten.
+
+- **The `summarize_notes` prompt returned a summary of the note titled `j`.**
+- **The summary referenced that note's `note://` URI.**
+- **No separate resource fetch was verified.** A `note://` URI appearing in the generated summary does **not** prove `resources/read`, `get_note`, or any other separate fetch occurred.
+- **No note was created, edited, or deleted.**
+- **No screenshot is claimed from this test.** No screenshot was created or fabricated; no screenshot path is invented.
+- **Not full Claude verification.** Server-side `summarize_notes` + `note://{id}` support remains separately verified below; this records what Claude actually surfaced in this test.
+
 ### MCP Inspector / local test evidence (server verification — clearly distinguished from Claude client verification)
 
 This is **not** Claude client verification. It proves the *server* implements Step 03; it does not prove what any particular client (Claude/ChatGPT) exposes.
@@ -220,10 +231,12 @@ This is **not** Claude client verification. It proves the *server* implements St
 Recorded verbatim in substance from an **actual ChatGPT custom-MCP-server connector** session against this server (`https://learn-mcp-step-03.faqehanoor022.workers.dev/mcp`). **Not independently re-verified in this environment; no screenshot provided; nothing fabricated; no production notes created/edited/deleted.** 
 
 - **ChatGPT exposed the four notes tools:** `list_notes`, `get_note`, `create_note`, `delete_note`.
-- **`list_notes` returned 0 notes; no pagination remained** (empty list; nothing to page through; production KV untouched/empty).
+- **Earlier `list_notes` result: 0 notes; no pagination remained** (empty list; nothing to page through; production KV untouched/empty). This earlier result is kept separate from the latest successful result below.
+- **Latest successful `list_notes` result (read-only; not merged with the earlier 0-note result): one note titled `j`; content `j`; note ID `18793f48-fcf2-4c57-ac81-5f99b3991535`.**
 - **No notes were created, edited, or deleted** (read-only check; no production CRUD).
+- **No claim that ChatGPT ran `summarize_notes`, separately fetched the note resource, or accessed `note://18793f48-fcf2-4c57-ac81-5f99b3991535`.**
 - **ChatGPT did NOT expose MCP resources or prompts** — including `note://` note resources (`note://{id}` template) and `summarize_notes`. (The server still implements them per Step 03; this is **ChatGPT client display/support**, verified with the MCP Inspector fallback separately. See official note: *"It works in ChatGPT (custom MCP server), or your NOTES.md records how ChatGPT shows resources and prompts today."*)
-- **Scope of verification: read-only tool access only. NOT full ChatGPT verification** — **no resource/prompt support in ChatGPT**, no `chatgpt.png`, no production `resources/read` success, no live `list_changed` in ChatGPT, no Claude check. `step-03-done` **not** created.
+- **Scope of verification: read-only tool access only. NOT full ChatGPT verification** — **no resource/prompt support in ChatGPT**, no separate ChatGPT screenshot provided for this latest result, no production `resources/read` success, no live `list_changed` in ChatGPT, no Claude check. `step-03-done` **not** created.
 
 ---
 

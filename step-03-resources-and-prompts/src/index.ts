@@ -54,11 +54,20 @@ function makeServer(notifyResourcesChanged: () => void): McpServer {
     async ({ limit, cursor }) => {
       try {
         const listed = await listNotes(getNotesKv(), limit, cursor);
+        const readableText = [
+          `Found ${listed.notes.length} note(s).`,
+          ...listed.notes.map((note) => `note_id: ${note.note_id} | title: ${note.title}`),
+          ...(listed.notes.length > 0 ? ["Call get_note with note_id to read the full note."] : []),
+          listed.list_complete ? null : "More notes are available with next_cursor.",
+        ]
+          .filter((line): line is string => line !== null)
+          .join("\n");
+
         return {
           content: [
             {
               type: "text",
-              text: `Found ${listed.notes.length} note(s).${listed.list_complete ? "" : " More notes are available with next_cursor."}`,
+              text: readableText,
             },
           ],
           structuredContent: {

@@ -98,6 +98,20 @@ describe("Step 02 notes tools", () => {
     expect(listStructured.list_complete).toBe(true);
   });
 
+  it("list_notes readable text includes note_id and title and mentions get_note", async () => {
+    const created = await callTool("create_note", { title: "Karachi Foods", content: "called Ali; wants price list Friday", tags: ["sales"] });
+    const note = createdNote(created);
+
+    const listed = await callTool("list_notes", {});
+    const text = listed.content?.[0]?.text ?? "";
+
+    expect(text).toContain(`note_id: ${note.note_id}`);
+    expect(text).toContain(`title: ${note.title}`);
+    expect(text).toContain("get_note");
+    expect(text).toContain("note_id");
+    expect((listed.structuredContent as { notes: NoteLike[] }).notes[0]?.note_id).toBe(note.note_id);
+  });
+
   it("create_note trims title/tags, creates UUID, timestamps, structured output and KV record", async () => {
     const result = await callTool("create_note", { title: "  Called Ali  ", content: "wants price list Friday", tags: [" sales ", "Karachi"] });
     expect(result.isError).not.toBe(true);
