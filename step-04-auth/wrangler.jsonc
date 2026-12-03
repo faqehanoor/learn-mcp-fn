@@ -17,5 +17,8 @@
       "migrations_dir": "migrations"
     }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "alias": {
+    "zod/v4": "zod"
+  }
 }
