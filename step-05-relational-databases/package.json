@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "test": "vitest run",
+    "test:node": "vitest run --config vitest.node.config.ts",
     "typecheck": "wrangler types && tsc",
     "db:migrate:local": "wrangler d1 migrations apply learn-mcp-step-05-auth --local",
     "deploy": "wrangler deploy",
