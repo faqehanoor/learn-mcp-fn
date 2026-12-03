@@ -48,7 +48,9 @@ export async function setupTestDatabase() {
     await admin.end().catch(() => {});
   }
 
-  const ownerUrl = `postgresql://stockroom_owner:${OWNER_PASSWORD}@127.0.0.1:55432/${TEST_DB}`;
+  const adminUrlObj = new URL(ADMIN_URL);
+const testHostPort = `${adminUrlObj.hostname}:${adminUrlObj.port || "5432"}`;
+const ownerUrl = `postgresql://stockroom_owner:${OWNER_PASSWORD}@${testHostPort}/${TEST_DB}`;
   const db = new Client({ connectionString: ownerUrl });
   db.on("error", () => {});
   await db.connect();
@@ -90,8 +92,8 @@ export async function setupTestDatabase() {
   return {
     TEST_DB,
     ownerUrl,
-    connectorUrl: `postgresql://stockroom_connector:${CONNECTOR_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
-    bypassUrl: `postgresql://stockroom_test_bypass:${BYPASS_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
+    connectorUrl: `postgresql://stockroom_connector:${CONNECTOR_PASSWORD}@${testHostPort}/${TEST_DB}`,
+    bypassUrl: `postgresql://stockroom_test_bypass:${BYPASS_PASSWORD}@${testHostPort}/${TEST_DB}`,
   };
 }
 
@@ -120,4 +122,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     .then((r) => { console.log(`test database ready: ${r.TEST_DB}`); })
     .catch((err) => { console.error("setup failed:", String(err.message ?? err)); process.exitCode = 1; });
 }
+
+
 

@@ -304,3 +304,11 @@ npm run build && npx wrangler deploy
 
 **Not authorized here:** deploy, resource creation, secrets entry, commit, tag, push, submit. (Only `wrangler deploy --dry-run` was run.)
 
+
+
+## Reflection
+- **What I learned:** Hyperdrive in front of Neon; `set_config('app.tenant_id',...,true)` per-transaction; `FORCE ROW LEVEL SECURITY` + `USING`/`WITH CHECK` on `app.tenant_id`; least-privilege `stockroom_owner` + `NOBYPASSRLS stockroom_connector`; pagination (keyset); atomic `create_order` txn; `forTenant`.
+- **What was hard / how I got past it:** wiring RLS + connector role + Hyperdrive + local test Postgres; deploy blocked by `ZodLazy is not a constructor` (code 10021) on `wrangler deploy` (not retried/bypassed; see step-4 fix); proving planted RLS bugs caught.
+- **What I'll learn next on my own:** verifying `wrangler dev`/`deploy` startup (ZodLazy), live Neon + Hyperdrive + OAuth in claude.ai/ChatGPT, `wrangler tail`, then step 7 multi-tenancy.
+
+(Reflection filled honestly; no live `/mcp`, screenshots, tag, or deployment claimed; `wrangler deploy` blocked `ZodLazy`, not bypassed.)
