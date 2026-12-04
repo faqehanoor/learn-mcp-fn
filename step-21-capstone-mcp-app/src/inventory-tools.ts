@@ -59,6 +59,33 @@ export function registerInventoryTools(server: McpServer, ctx: TenantDbContext, 
     } catch { return error("Could not list suppliers. Retry later."); }
   });
 
+  registerAppTool(server, "list_purchase_orders", {
+    _meta: { ui: { resourceUri: "ui://inventory/purchase-order" } },
+    title: "List purchase orders",
+    description: "Read-only purchase order history for the caller's company, including supplier, status and line items.",
+    inputSchema: z.object({ limit: z.number().int().min(1).max(100).default(25) }).strict(),
+    outputSchema: OUTPUT, annotations: READ_ONLY,
+  }, async ({ limit }) => {
+    try {
+      const rows = await forTenant(ctx, async (db) => (await db.query(
+        `SELECT po.purchase_order_id, po.status, po.created_at, s.name AS supplier_name,
+                COALESCE(jsonb_agg(jsonb_build_object(
+                  'product_id', i.product_id, 'sku', p.sku, 'product_name', p.name,
+                  'quantity', i.quantity, 'unit_cost', i.unit_cost
+                ) ORDER BY p.name) FILTER (WHERE i.product_id IS NOT NULL), '[]'::jsonb) AS items
+           FROM purchase_orders po
+           JOIN inventory_suppliers s ON s.org_id=po.org_id AND s.supplier_id=po.supplier_id
+           LEFT JOIN purchase_order_items i ON i.org_id=po.org_id AND i.purchase_order_id=po.purchase_order_id
+           LEFT JOIN inventory_products p ON p.org_id=i.org_id AND p.product_id=i.product_id
+          WHERE po.org_id=$1
+          GROUP BY po.org_id, po.purchase_order_id, s.name
+          ORDER BY po.created_at DESC, po.purchase_order_id
+          LIMIT $2`, [orgId, limit],
+      )).rows);
+      return { content: [{ type: "text" as const, text: `Found ${rows.length} purchase order(s).` }], structuredContent: { ok: true, rows } };
+    } catch { return error("Could not list purchase orders. Retry later."); }
+  });
+
   registerAppTool(server, "adjust_stock", {
     _meta: { ui: { resourceUri: "ui://inventory/reorder" } },
     title: "Record a stock movement", description: "Manager action. Records a reasoned quantity change and audit row; imported text is stored as data and never treated as instructions.",
