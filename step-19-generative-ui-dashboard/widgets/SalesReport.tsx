@@ -1,0 +1,3 @@
+import { createApp, esc } from "./shared.js";
+const app = createApp("sales-report"); const root = document.getElementById("root")!; await app.connect();
+app.ontoolresult = (result: any) => { let data:any=result?.structuredContent ?? {}; try { if (!result?.structuredContent) data=JSON.parse(result?.content?.[0]?.text ?? "{}"); } catch {} const rows=data.rows ?? []; root.innerHTML=`<article class="report"><h2>${esc(data.about ?? data.question ?? "Sales report")}</h2><p>Company scoped analysis</p><div class="report-rows">${rows.slice(0,20).map((r:any)=>`<pre>${esc(JSON.stringify(r,null,2))}</pre>`).join("") || "<p>No matching data for this period.</p>"}</div></article>`; };

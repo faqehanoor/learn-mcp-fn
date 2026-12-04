@@ -1,0 +1,3 @@
+import { createApp, esc } from "./shared.js";
+const app = createApp("kpi-card"); const root = document.getElementById("root")!; await app.connect();
+app.ontoolresult = (result: any) => { let data: any = result?.structuredContent ?? {}; try { if (!result?.structuredContent) data = JSON.parse(result?.content?.[0]?.text ?? "{}"); } catch {} const groups=data.groups ?? []; const total=groups.reduce((n:number,g:any)=>n+Number(g.revenue||0),0); root.innerHTML=`<section class="kpis" aria-label="Sales key performance indicators"><article><h2>Revenue</h2><strong>${esc(total.toFixed(2))}</strong></article><article><h2>Groups</h2><strong>${groups.length}</strong></article><article><h2>View</h2><strong>${esc(data.group_by ?? "Sales")}</strong></article></section>`; };
