@@ -9,7 +9,6 @@
 // re-checked against D1 on every call. A run is visible/actionable only inside its own company. No tool accepts
 // org_id / user_id.
 import type { McpServer } from "@modelcontextprotocol/server";
-import type { Workflow } from "cloudflare:workers";
 import { z } from "zod";
 import type { TenantContext } from "../tenant/tenant.js";
 import { getCurrentMember, isAdminRole, tenantEnvelope } from "../tenant/tenant.js";

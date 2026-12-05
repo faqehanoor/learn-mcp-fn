@@ -70,6 +70,8 @@
             }
         ]
     },
+    // Retry committed-but-unpublished outbox events if the post-commit queue send was interrupted.
+    "triggers": { "crons": [ "*/5 * * * *" ] },
     "observability":  {
                           "enabled":  true
                       }

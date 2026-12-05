@@ -20,6 +20,6 @@ export default defineConfig({
   test: {
     testTimeout: 15_000,
     setupFiles: ["./test/apply-migrations.ts"],
-    exclude: ["**/node_modules/**", "test/**/*.node.test.ts"], // node tests use vitest.node.config.ts
+    exclude: ["**/node_modules/**", "test/**/*.node.test.ts", "test/user-state.workers.test.ts"], // Node tests use vitest.node.config.ts; the capstone does not select the inherited Durable Object extra
   },
 });

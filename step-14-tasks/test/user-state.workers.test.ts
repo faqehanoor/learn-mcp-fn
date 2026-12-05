@@ -6,7 +6,7 @@ import { tenantObjectName } from "../src/tenant/tenant.js";
 import { RATE_MAX_WRITES } from "../src/user-state.js";
 
 function stub(name: string): DurableObjectStub<UserState> {
-  return env.DURABLE_OBJECT.get(env.DURABLE_OBJECT.idFromName(name));
+  return env.DURABLE_OBJECT.get(env.DURABLE_OBJECT.idFromName(name)) as unknown as DurableObjectStub<UserState>;
 }
 
 describe("Step 14 UserState", () => {

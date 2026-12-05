@@ -1,15 +1,7 @@
-// Step 14: MCP Tasks extension (io.modelcontextprotocol/tasks, spec 2026-07-28 / SEP-2663).
-//
-// A long tool call returns a durable task handle instead of blocking. The task IS a Cloudflare Workflow
-// instance: taskId == Workflow instance id, so any copy of this stateless Worker can answer for it.
-//
-// Wire methods (handled at the transport edge in src/index.ts, NOT inside the SDK tool handler, because
-// MCP SDK v2 carries Tasks types but no Tasks runtime):
-//   - tools/call "generate_sales_report"  -> CreateTaskResult { resultType: "task", taskId, status, ... }
-//       ONLY when the client advertises io.modelcontextprotocol/tasks per request; otherwise normal result.
-//   - tasks/get    { taskId }                                  -> DetailedTask (resultType: "complete")
-//   - tasks/update { taskId, inputResponses }                  -> empty ack (resultType: "complete")
-//   - tasks/cancel { taskId }                                  -> empty ack; terminates the Workflow run
+// Step 14: data shapes and helpers for the MCP Tasks extension.
+// The current MCP server SDK (2.4.0) exposes legacy Tasks wire types but no Tasks runtime.
+// This module does NOT register task request handlers or turn tools/call into task creation.
+// Do not describe this scaffold as a functioning Tasks implementation until transport support is added.
 //
 // Lifecycle: working -> (input_required -> working) -> completed | failed | cancelled. Terminal states never change.
 //
@@ -46,7 +38,7 @@ export const CONFIRM_TIMEOUT = "1 hour" as const;
 
 /** Suggested polling interval + TTL handed back in CreateTaskResult / tasks/get. */
 export const POLL_INTERVAL_MS = 2_000 as const;
-export const TASK_TTL_MS = 24 * 60 * 60 * 1_000 as const;
+export const TASK_TTL_MS = 24 * 60 * 60 * 1_000;
 
 export type TaskStatus = "working" | "input_required" | "completed" | "failed" | "cancelled";
 

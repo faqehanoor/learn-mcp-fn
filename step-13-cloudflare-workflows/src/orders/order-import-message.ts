@@ -4,6 +4,8 @@ export const ORDER_IMPORT_MESSAGE_KIND = "stockroom.order-import" as const;
 export const ORDER_IMPORT_MESSAGE_VERSION = 1 as const;
 export const MAX_ORDER_IMPORT_ID_CHARS = 200;
 export const MAX_ORDER_IMPORT_BATCH_ROWS = 50;
+// Public name used by the CSV importer and its tests; keep one source of truth.
+export const ORDER_IMPORT_BATCH_SIZE = MAX_ORDER_IMPORT_BATCH_ROWS;
 
 const TenantIdSchema = z.string().trim().min(1).max(MAX_ORDER_IMPORT_ID_CHARS);
 const RequestIdSchema = z.string().trim().min(1).max(MAX_ORDER_IMPORT_ID_CHARS);

@@ -27,6 +27,26 @@
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
     "migrations": [ { "tag": "step-12-v1", "new_classes": [ "UserState" ] } ],
     "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    // The queue names are specified in the Step 12 README. Wrangler bindings do not create
+    // these Cloudflare resources; create them separately before any deployment.
+    "queues": {
+        "producers": [
+            { "binding": "ORDER_IMPORT_QUEUE", "queue": "learn-mcp-step-12-order-imports" }
+        ],
+        "consumers": [
+            {
+                "queue": "learn-mcp-step-12-order-imports",
+                "max_batch_size": 10,
+                "max_retries": 5,
+                "dead_letter_queue": "learn-mcp-step-12-order-imports-dlq"
+            },
+            {
+                "queue": "learn-mcp-step-12-order-imports-dlq",
+                "max_batch_size": 10,
+                "max_retries": 3
+            }
+        ]
+    },
     "observability":  {
                           "enabled":  true
                       }

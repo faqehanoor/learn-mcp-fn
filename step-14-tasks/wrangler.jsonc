@@ -26,6 +26,9 @@
     // Step 14: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
     "migrations": [ { "tag": "step-14-v1", "new_classes": [ "UserState" ] } ],
+    // Step 14 exposes the Step 13 report Workflow through tenant-scoped report tools.
+    // Create the Workflow resource in Cloudflare separately; this binding does not provision it.
+    "workflows": [ { "name": "learn-mcp-step-14-generate-sales-report", "binding": "SALES_REPORT_WORKFLOW", "class_name": "GenerateSalesReport" } ],
     "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
     "observability":  {
                           "enabled":  true

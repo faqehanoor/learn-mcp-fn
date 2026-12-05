@@ -65,14 +65,15 @@ export function registerEventsProtocol(server: McpServer, deps: EventProtocolDep
     try {
       await authorize();
       if (!isEventName(params.name)) throw new EventsError(EVENTS_ERROR.NotFound, "Unknown event name", { kind: "event" });
-      validateSubscriptionArguments(params.name, params.arguments);
+      const eventName = params.name as import("./events.js").EventName;
+      validateSubscriptionArguments(eventName, params.arguments);
       if (params.cursor == null) {
-        const cursor = await forTenant({ orgId: deps.tenant.orgId, connect: deps.connect }, (db) => currentCursor(db, deps.tenant.orgId, params.name));
+        const cursor = await forTenant({ orgId: deps.tenant.orgId, connect: deps.connect }, (db) => currentCursor(db, deps.tenant.orgId, eventName));
         return { resultType: "complete", events: [], cursor, truncated: false, hasMore: false, nextPollMs: NEXT_POLL_MS };
       }
       const afterSeq = decodeCursor(params.cursor).seq;
       const result = await forTenant({ orgId: deps.tenant.orgId, connect: deps.connect }, (db) => pollEvents(db, deps.tenant.orgId, {
-        name: params.name, afterSeq, maxEvents: params.maxEvents ?? MAX_EVENTS_DEFAULT, maxAgeMs: params.maxAgeMs,
+        name: eventName, afterSeq, maxEvents: params.maxEvents ?? MAX_EVENTS_DEFAULT, maxAgeMs: params.maxAgeMs,
       }));
       return { resultType: "complete", ...result, nextPollMs: result.hasMore ? 0 : NEXT_POLL_MS };
     } catch (error) { return protocolError(error); }
@@ -82,10 +83,11 @@ export function registerEventsProtocol(server: McpServer, deps: EventProtocolDep
     try {
       await authorize();
       if (!isEventName(params.name)) throw new EventsError(EVENTS_ERROR.NotFound, "Unknown event name", { kind: "event" });
-      const args = validateSubscriptionArguments(params.name, params.arguments);
+      const eventName = params.name as import("./events.js").EventName;
+      const args = validateSubscriptionArguments(eventName, params.arguments);
       const callbackUrl = requireValidWebhookUrl(params.delivery.url);
       validateWebhookSecret(params.delivery.secret);
-      const id = await deriveSubscriptionId(`${deps.tenant.orgId}:${deps.tenant.userId}`, callbackUrl, params.name, args);
+      const id = await deriveSubscriptionId(`${deps.tenant.orgId}:${deps.tenant.userId}`, callbackUrl, eventName, args);
       const verify = deps.verifyEndpoint ?? verifyWebhookEndpoint;
       const verified = await verify(callbackUrl, params.delivery.secret, id);
       if (!verified.ok) throw new EventsError(EVENTS_ERROR.CallbackEndpointError, "Webhook endpoint verification failed", { reason: verified.reason ?? "challenge_failed" });
@@ -97,14 +99,14 @@ export function registerEventsProtocol(server: McpServer, deps: EventProtocolDep
       const grantMs = ttlMs === null ? null : Math.min(24 * 60 * 60 * 1000, Math.max(60_000, ttlMs));
       const refreshBefore = grantMs === null ? null : now + grantMs;
       let cursor = params.cursor == null
-        ? await forTenant({ orgId: deps.tenant.orgId, connect: deps.connect }, (db) => currentCursor(db, deps.tenant.orgId, params.name))
+        ? await forTenant({ orgId: deps.tenant.orgId, connect: deps.connect }, (db) => currentCursor(db, deps.tenant.orgId, eventName))
         : (decodeCursor(params.cursor), params.cursor);
       const sub: EventSubscription = {
-        id, name: params.name, arguments: args, callbackUrl, secret: params.delivery.secret,
+        id, name: eventName, arguments: args, callbackUrl, secret: params.delivery.secret,
         mode: "webhook", createdAt: existing?.createdAt ?? now, refreshBefore,
       };
       const row: EventSubscriptionRow = {
-        id, org_id: deps.tenant.orgId, user_id: deps.tenant.userId, name: params.name, arguments: args,
+        id, org_id: deps.tenant.orgId, user_id: deps.tenant.userId, name: eventName, arguments: args,
         callback_url: callbackUrl, secret: params.delivery.secret, cursor, active: true,
         refresh_before: refreshBefore === null ? null : new Date(refreshBefore).toISOString(),
       };
@@ -121,7 +123,7 @@ export function registerEventsProtocol(server: McpServer, deps: EventProtocolDep
         let afterSeq = decodeCursor(params.cursor).seq;
         for (;;) {
           const page = await forTenant({ orgId: deps.tenant.orgId, connect: deps.connect }, (db) => pollEvents(db, deps.tenant.orgId, {
-            name: params.name, afterSeq, maxEvents: 100, maxAgeMs: params.maxAgeMs,
+            name: eventName, afterSeq, maxEvents: 100, maxAgeMs: params.maxAgeMs,
           }));
           truncated ||= page.truncated;
           for (const occurrence of page.events) {
@@ -142,9 +144,10 @@ export function registerEventsProtocol(server: McpServer, deps: EventProtocolDep
     try {
       await authorize();
       if (!isEventName(params.name)) throw new EventsError(EVENTS_ERROR.NotFound, "Unknown event name", { kind: "event" });
-      const args = validateSubscriptionArguments(params.name, params.arguments);
+      const eventName = params.name as import("./events.js").EventName;
+      const args = validateSubscriptionArguments(eventName, params.arguments);
       const callbackUrl = requireValidWebhookUrl(params.delivery.url);
-      const id = await deriveSubscriptionId(`${deps.tenant.orgId}:${deps.tenant.userId}`, callbackUrl, params.name, args);
+      const id = await deriveSubscriptionId(`${deps.tenant.orgId}:${deps.tenant.userId}`, callbackUrl, eventName, args);
       const removed = await forTenant({ orgId: deps.tenant.orgId, connect: deps.connect }, (db) => deleteSubscriptionByKey(db, deps.tenant.orgId, id, deps.tenant.userId));
       if (!removed) throw new EventsError(EVENTS_ERROR.NotFound, "Webhook subscription not found", { kind: "subscription" });
       await deps.state.removeEventSubscription(id);

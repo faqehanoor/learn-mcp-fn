@@ -27,12 +27,15 @@ export interface CreateImportInput {
   totalRows: number;
 }
 
-/** Persistence boundary. No schema, migration, external database, or production implementation is implied. */
+/** Tenant-scoped PostgreSQL persistence boundary for import status and per-row outcomes. */
 export interface OrderImportStore {
   createImport(tenant: TenantContext, input: CreateImportInput): Promise<void>;
   recordInvalidRow(tenant: TenantContext, importId: string, failure: ImportFailure): Promise<void>;
   assertImportBelongsToTenant(tenant: TenantContext, importId: string): Promise<void>;
-  recordRowSucceeded(tenant: TenantContext, importId: string, rowNumber: number): Promise<void>;
+  /** Stop a user's import after their authority is revoked; preserve rows already completed. */
+  refuseImport(tenant: TenantContext, importId: string, reason: string): Promise<void>;
+  /** Pass the active transaction when recording success beside the order write. */
+  recordRowSucceeded(tenant: TenantContext, importId: string, rowNumber: number, db?: TxQueryable): Promise<void>;
   recordRowFailed(tenant: TenantContext, importId: string, failure: ImportFailure, transient: boolean): Promise<void>;
   getStatus(tenant: TenantContext, importId: string): Promise<ImportStatusView | null>;
 }

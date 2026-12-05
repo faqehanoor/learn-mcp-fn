@@ -8,7 +8,9 @@ This implementation adds queued order-import processing, durable import state, v
 
 ## Local verification and deployment
 
-No deployment or live Claude/ChatGPT connection is claimed here. Confirm the current local checks, deploy with your own Cloudflare and Neon accounts, and record the resulting endpoint and evidence after you have tested it.
+Phase 2 local verification: `npm run typecheck` passed. The focused order-import suite passed 27 tests across 6 files. PostgreSQL-dependent checks were skipped because local PostgreSQL at `127.0.0.1:55432` was unavailable. The Wrangler config now declares the order-import queue and dead-letter consumer, but the external queues were not created, the SQL migration was not run, and Neon connectivity was not checked.
+
+No deployment or live Claude/ChatGPT connection is claimed here. Deploy with your own Cloudflare and Neon accounts only after creating and verifying the required resources, then record the endpoint and client evidence.
 
 ## Reflection — complete in your own words
 

@@ -46,6 +46,20 @@ describe("inventory tools", () => {
     expect(queried).toBe(false);
   });
 
+  it("rejects purchase order creation from a member before database work", async () => {
+    let queried = false;
+    const db: SqlClient = { query: async () => { queried = true; return result(); } };
+    const member = { ...caller, role: "member" } as Caller;
+    const server = new McpServer({ name: "inventory-test", version: "1" });
+    registerInventoryTools(server, { orgId: caller.orgId, db }, member);
+    const response = await call(server, "create_purchase_order", {
+      supplier_id: "10000000-0000-4000-8000-000000000001",
+      items: [{ product_id: "10000000-0000-4000-8000-000000000002", quantity: 2, unit_cost: 1.5 }],
+    }) as { structuredContent: { ok: boolean } };
+    expect(response.structuredContent.ok).toBe(false);
+    expect(queried).toBe(false);
+  });
+
   it("keeps untrusted adjustment reasons parameterized and out of SQL text", async () => {
     const calls: Array<{ sql: string; params?: unknown[] }> = [];
     const db: SqlClient = { query: async (sql, params) => {

@@ -19,13 +19,28 @@ import { registerUserStateTools } from "./durable-objects.js";
 import type { UserState } from "./user-state.js";
 import { createTenantRouter, type RouterEnv } from "./tenant/router.js";
 import type { HyperdriveLike } from "./sales/db.js";
+import type { OrderImportMessage } from "./orders/order-import-message.js";
+import { ORDER_IMPORT_MESSAGE_KIND } from "./orders/order-import-message.js";
+import { registerOrderImportTools } from "./orders/order-imports.js";
+import { CloudflareOrderImportQueue } from "./orders/order-import-queue.js";
+import { orderImportRouterFor } from "./orders/order-import-router-postgres.js";
+import { PostgresOrderImportStore } from "./orders/order-import-store-postgres.js";
+import { PostgresOrderWriter } from "./orders/order-writer.js";
+import { orderImportMembershipChecker } from "./orders/order-import-membership.js";
+import {
+  handleOrderImportDeadLetterBatch,
+  handleOrderImportQueueBatch,
+  ORDER_IMPORT_QUEUE_DLQ_NAME,
+  ORDER_IMPORT_QUEUE_NAME,
+  type QueueBatchLike,
+} from "./orders/order-import-queue-handler.js";
 
 const SERVER_INFO = { name: "stockroom-inventory-step-12", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
 
 export { UserState } from "./user-state.js";
 
-interface Step12Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; }
+interface Step12Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; ORDER_IMPORT_QUEUE: Queue<OrderImportMessage>; }
 
 function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step12Env): McpServer {
   const caller: Caller = callerFrom(authInfo);
@@ -40,6 +55,13 @@ function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step12Env):
   // sales tools: routed per tenant (shared vs enterprise); ONE client per call; forTenant; org from verified token.
   const connect = async () => { const f = await router.connectFor(tenant); return f(); };
   registerSalesTools(server, { connect }, caller);
+  const orderImportRouter = orderImportRouterFor(router);
+  registerOrderImportTools(server, {
+    authDb: env.AUTH_DB,
+    router: orderImportRouter,
+    store: new PostgresOrderImportStore(orderImportRouter),
+    queue: new CloudflareOrderImportQueue(env.ORDER_IMPORT_QUEUE),
+  }, tenant);
   // Step 12: per-user Durable Object draft + exact per-user rate limit; /mcp stays stateless; identity from verified tenant.
   registerUserStateTools(server, env, tenant, connect);
 
@@ -64,6 +86,32 @@ export const mcp = createMcpHandler((context) => {
 const envForRequest = new WeakMap<Request, Step12Env>();
 
 export default {
+  async queue(batch: QueueBatchLike<unknown>, env: Step12Env, _execCtx: ExecutionContext): Promise<void> {
+    const queueName = batch.queue ?? "";
+    if (queueName === ORDER_IMPORT_QUEUE_DLQ_NAME) {
+      const router = orderImportRouterFor(createTenantRouter(env));
+      await handleOrderImportDeadLetterBatch(batch, {
+        membershipChecker: orderImportMembershipChecker(env.AUTH_DB),
+        router,
+        store: new PostgresOrderImportStore(router),
+      });
+      return;
+    }
+    const first = batch.messages[0]?.body as { kind?: unknown } | undefined;
+    if (queueName === ORDER_IMPORT_QUEUE_NAME || first?.kind === ORDER_IMPORT_MESSAGE_KIND) {
+      const router = orderImportRouterFor(createTenantRouter(env));
+      await handleOrderImportQueueBatch(batch, {
+        membershipChecker: orderImportMembershipChecker(env.AUTH_DB),
+        router,
+        store: new PostgresOrderImportStore(router),
+        writer: new PostgresOrderWriter(),
+      });
+      return;
+    }
+    // Unknown queue/source: ack poison so a misrouted batch cannot retry forever.
+    for (const message of batch.messages) message.ack();
+  },
+
   async fetch(request: Request, env: Step12Env, execCtx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const auth = createAuth(env, request);

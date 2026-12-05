@@ -298,6 +298,59 @@ describe("R3 destructive confirmation", () => {
     expect(round2.proceed).toBe(true);
   });
 
+  it("destructive tool refuses arguments changed after confirmation was issued", async () => {
+    const codec = createConfirmationCodec(SECRET);
+    const ctx = fakeCtx("org-a", "user-1");
+    const actor = actorFromContext(ctx);
+    const round1 = await requireConfirmation({
+      server: fakeServer, ctx, codec, actor, tool: "remove_member", bindingArgs: { memberId: "m-1" },
+      requiredPhrase: "remove member m-1", message: "Remove member m-1?", nonceStore: null,
+    });
+    expect(round1.proceed).toBe(false);
+    if (round1.proceed) throw new Error("Expected confirmation to be required first.");
+    const token = (round1.result as { structuredContent?: { confirmation_token?: string } }).structuredContent?.confirmation_token;
+    expect(typeof token).toBe("string");
+
+    const retry = await requireConfirmation({
+      server: fakeServer, ctx, codec, actor, tool: "remove_member", bindingArgs: { memberId: "m-2" },
+      requiredPhrase: "remove member m-2", message: "Remove member m-2?", fallbackState: token,
+      fallbackPhrase: "remove member m-2", nonceStore: null,
+    });
+    expect(retry.proceed).toBe(false);
+    if (!retry.proceed) {
+      expect(retry.result.isError).toBe(true);
+      expect(retry.result._meta).toMatchObject({ confirmationReason: "args" });
+    }
+  });
+
+  it("destructive tool refuses a confirmation issued to a different user", async () => {
+    const codec = createConfirmationCodec(SECRET);
+    const ctx = fakeCtx("org-a", "user-1");
+    const actor = actorFromContext(ctx);
+    const round1 = await requireConfirmation({
+      server: fakeServer, ctx, codec, actor, tool: "remove_member", bindingArgs: { memberId: "m-1" },
+      requiredPhrase: "remove member m-1", message: "Remove member m-1?", nonceStore: null,
+    });
+    expect(round1.proceed).toBe(false);
+    if (round1.proceed) throw new Error("Expected confirmation to be required first.");
+    const token = (round1.result as { structuredContent?: { confirmation_token?: string } }).structuredContent?.confirmation_token;
+    expect(typeof token).toBe("string");
+
+    const otherCtx = fakeCtx("org-a", "user-2");
+    const otherActor = actorFromContext(otherCtx);
+    const retry = await requireConfirmation({
+      server: fakeServer, ctx: otherCtx, codec, actor: otherActor, tool: "remove_member", bindingArgs: { memberId: "m-1" },
+      requiredPhrase: "remove member m-1", message: "Remove member m-1?", fallbackState: token,
+      fallbackPhrase: "remove member m-1", nonceStore: null,
+    });
+    expect(retry.proceed).toBe(false);
+    if (!retry.proceed) {
+      expect(retry.result.isError).toBe(true);
+      // The SDK codec rejects the actor-bound requestState before payload checks.
+      expect(retry.result._meta).toMatchObject({ confirmationReason: "bind" });
+    }
+  });
+
   it("ConfirmationInputFields are added to destructive schemas; confirmation fields are NOT part of bound args", () => {
     const schema = z.object({ memberId: z.string(), ...ConfirmationInputFields }).strict();
     expect(schema.safeParse({ memberId: "m-1", confirmation: "tok", confirm: "remove member m-1" }).success).toBe(true);

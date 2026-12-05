@@ -24,14 +24,16 @@ class MemoryStore implements OrderImportStore {
   created: CreateImportInput[] = [];
   invalid: Array<{ importId: string; failure: ImportFailure }> = [];
   failed: Array<{ tenantOrgId: string; importId: string; failure: ImportFailure; transient: boolean }> = [];
+  refused: Array<{ tenantOrgId: string; importId: string; reason: string }> = [];
   succeeded = new Set<string>();
   refusedTenantOrgId: string | null = null;
 
   async createImport(_tenant: TenantContext, input: CreateImportInput): Promise<void> { this.created.push(input); }
   async recordInvalidRow(_tenant: TenantContext, importId: string, failure: ImportFailure): Promise<void> { this.invalid.push({ importId, failure }); }
   async assertImportBelongsToTenant(tenant: TenantContext, _importId: string): Promise<void> {
-    if (tenant.orgId !== this.importOrg) throw new PermanentOrderImportError("Import does not belong to tenant.");
+    if (tenant.orgId !== this.importOrg || tenant.userId !== TENANT.userId) throw new PermanentOrderImportError("Import not found.");
   }
+  async refuseImport(tenant: TenantContext, importId: string, reason: string): Promise<void> { this.refused.push({ tenantOrgId: tenant.orgId, importId, reason }); }
   async recordRowSucceeded(tenant: TenantContext, importId: string, rowNumber: number): Promise<void> {
     if (this.refusedTenantOrgId === tenant.orgId) throw new TransientOrderImportError("Unable to record success.");
     this.succeeded.add(JSON.stringify([tenant.orgId, importId, rowNumber]));
@@ -41,6 +43,9 @@ class MemoryStore implements OrderImportStore {
   }
   async getStatus(tenant: TenantContext, importId: string): Promise<ImportStatusView | null> {
     if (tenant.orgId !== this.importOrg) return null;
+    if (this.refused.some((entry) => entry.tenantOrgId === tenant.orgId && entry.importId === importId)) {
+      return { importId, status: "failed", totalRows: 1, processedRows: 0, failedRows: 1, finished: true, failures: [{ rowNumber: 1, reason: this.refused[0]!.reason }] };
+    }
     return { importId, status: "completed", totalRows: 1, processedRows: 1, failedRows: 0, finished: true, failures: [] };
   }
 }
@@ -105,18 +110,22 @@ describe("Step 12 consumer foundation", () => {
 
   it("rechecks membership before writes and rejects removal or demotion", async () => {
     const removed = new MemoryWriter();
-    const removedResult = await consumeOrderImportMessage(message(), context(async () => null, new MemoryStore(), removed));
+    const removedStore = new MemoryStore();
+    const removedResult = await consumeOrderImportMessage(message(), context(async () => null, removedStore, removed));
     expect(removedResult.action).toBe("ack");
     expect(removed.calls).toBe(0);
+    expect(removedStore.refused).toHaveLength(1);
 
     let calls = 0;
     const demoted = new MemoryWriter();
+    const demotedStore = new MemoryStore();
     const demotedResult = await consumeOrderImportMessage(message(), context(async () => {
       calls++;
       return member(calls === 1 ? "admin" : "viewer");
-    }, new MemoryStore(), demoted));
+    }, demotedStore, demoted));
     expect(demotedResult.action).toBe("ack");
     expect(demoted.calls).toBe(0);
+    expect(demotedStore.refused).toHaveLength(1);
 
     expect(canImportOrders("admin")).toBe(true);
     expect(canImportOrders("owner,admin")).toBe(true);

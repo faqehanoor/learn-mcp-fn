@@ -55,6 +55,8 @@ Real business operations don't always finish in seconds. In step 13 the model ha
 
 The step 13 `generate_sales_report` Workflow, now exposed as an MCP task: starting it returns a task handle (the Workflow instance ID, checked against the caller's company), the client reads progress and the finished report through `tasks/get`, cancelling the task terminates the Workflow run, and a `TaskStatus` widget shows progress and then the report. `start_sales_report` and `get_report_status` stay as the fallback for clients without Tasks support.
 
+**Local implementation status:** the report Workflow and ordinary fallback tools are wired. Schema-validated `tasks/get` and cooperative `tasks/cancel` handlers accept only protocol revision `2026-07-28` and re-check the authenticated tenant and report owner. This Worker does not advertise Tasks support. Standard task creation from `tools/call`, `tasks/update`, and the TaskStatus widget are not implemented because the installed server SDK does not expose the modern Tasks provider/result path; see `NOTES.md`. Do not treat this step as complete until those items are implemented and tested with a Tasks-capable server runtime.
+
 ## Key concepts
 
 - **Task handle**: An ID the client keeps for work that outlives a request, and checks with `tasks/get`.

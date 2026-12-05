@@ -61,8 +61,7 @@ export async function consumeOrderImportMessage(
   let failedRows = 0;
 
   try {
-    // Queue data is not an authenticated token. Re-read membership and role before any write.
-    await requireOrderImportMembership(tenant, context.membershipChecker);
+    // First bind the message to an import owned by this tenant and user. The queue payload is not auth.
     await context.store.assertImportBelongsToTenant(tenant, message.importId);
   } catch (error) {
     const permanent = isPermanent(error);
@@ -74,11 +73,44 @@ export async function consumeOrderImportMessage(
     };
   }
 
+  try {
+    await requireOrderImportMembership(tenant, context.membershipChecker);
+  } catch (error) {
+    if (error instanceof OrderImportAuthorizationError) {
+      try {
+        await context.store.refuseImport(tenant, message.importId, safeOrderImportFailureReason(error.message));
+      } catch (recordError) {
+        const permanent = isPermanent(recordError);
+        return {
+          action: permanent ? "ack" : "retry",
+          reason: safeOrderImportFailureReason(recordError instanceof Error ? recordError.message : "Unable to refuse import."),
+          processedRows,
+          failedRows,
+        };
+      }
+      return { action: "ack", reason: safeOrderImportFailureReason(error.message), processedRows, failedRows: message.rows.length };
+    }
+    return {
+      action: isPermanent(error) ? "ack" : "retry",
+      reason: safeOrderImportFailureReason(error instanceof Error ? error.message : "Unable to verify import membership."),
+      processedRows,
+      failedRows,
+    };
+  }
+
   for (const row of message.rows) {
     try {
       await processOneRow(tenant, message.importId, row, context);
       processedRows++;
     } catch (error) {
+      if (error instanceof OrderImportAuthorizationError) {
+        try {
+          await context.store.refuseImport(tenant, message.importId, safeOrderImportFailureReason(error.message));
+        } catch {
+          return { action: "retry", reason: "Unable to record refused import.", processedRows, failedRows };
+        }
+        return { action: "ack", reason: safeOrderImportFailureReason(error.message), processedRows, failedRows: message.rows.length - processedRows };
+      }
       const permanent = isPermanent(error);
       failedRows++;
       await context.store.recordRowFailed(
@@ -115,7 +147,7 @@ async function processOneRow(
   const idempotencyKey = makeIdempotencyKey(tenant.orgId, importId, row.rowNumber);
   await context.router.forTenant(tenant, async (db) => {
     await context.writer.writeOnce(db, tenant, row, idempotencyKey, importId);
-    await context.store.recordRowSucceeded(tenant, importId, row.rowNumber);
+    await context.store.recordRowSucceeded(tenant, importId, row.rowNumber, db);
   });
 }
 
@@ -131,8 +163,8 @@ export async function consumeOrderImportDeadLetter(
   let failedRows = 0;
 
   try {
-    await requireOrderImportMembership(tenant, context.membershipChecker);
     await context.store.assertImportBelongsToTenant(tenant, message.importId);
+    await requireOrderImportMembership(tenant, context.membershipChecker);
     for (const row of message.rows) {
       await context.store.recordRowFailed(
         tenant,
@@ -144,6 +176,20 @@ export async function consumeOrderImportDeadLetter(
     }
     return { action: "ack", processedRows: 0, failedRows };
   } catch (error) {
+    if (error instanceof OrderImportAuthorizationError) {
+      try {
+        await context.store.refuseImport(tenant, message.importId, safeOrderImportFailureReason(error.message));
+      } catch (recordError) {
+        const permanent = isPermanent(recordError);
+        return {
+          action: permanent ? "ack" : "retry",
+          reason: safeOrderImportFailureReason(recordError instanceof Error ? recordError.message : "Unable to refuse import."),
+          processedRows: 0,
+          failedRows,
+        };
+      }
+      return { action: "ack", reason: safeOrderImportFailureReason(error.message), processedRows: 0, failedRows: message.rows.length };
+    }
     const permanent = isPermanent(error);
     return {
       action: permanent ? "ack" : "retry",

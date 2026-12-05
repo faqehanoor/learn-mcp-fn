@@ -19,13 +19,16 @@ import { registerUserStateTools } from "./durable-objects.js";
 import type { UserState } from "./user-state.js";
 import { createTenantRouter, type RouterEnv } from "./tenant/router.js";
 import type { HyperdriveLike } from "./sales/db.js";
+import { registerSalesReportTools } from "./workflows/sales-report-tools.js";
+import type { SalesReportParams } from "./workflows/generate-sales-report.js";
+import { registerWorkflowTaskReadCancel } from "./tasks/workflow-task-operations.js";
 
 const SERVER_INFO = { name: "stockroom-inventory-step-14", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
 
 export { UserState } from "./user-state.js";
 
-interface Step11Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; }
+interface Step11Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; SALES_REPORT_WORKFLOW: Workflow<SalesReportParams>; }
 
 function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env): McpServer {
   const caller: Caller = callerFrom(authInfo);
@@ -40,6 +43,7 @@ function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env):
   // sales tools: routed per tenant (shared vs enterprise); ONE client per call; forTenant; org from verified token.
   const connect = async () => { const f = await router.connectFor(tenant); return f(); };
   registerSalesTools(server, { connect }, caller);
+  registerSalesReportTools(server, env, tenant);
   // Step 14: per-user Durable Object draft + exact per-user rate limit; /mcp stays stateless; identity from verified tenant.
   registerUserStateTools(server, env, tenant, connect);
 
@@ -47,6 +51,9 @@ function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env):
   registerCompanyTools(server, env.AUTH_DB, env.SETTINGS_KV, router, tenant);
   // Step 08 pgvector
   registerVectorTools(server, router, tenant, env.AI, async (c) => { const m = await getCurrentMember(env.AUTH_DB, c); return isAdminRole(m.role); });
+  // 2026 Tasks read/cancel custom methods. The installed SDK does not support modern task creation or update,
+  // so the Tasks capability is deliberately not advertised.
+  registerWorkflowTaskReadCancel(server, env, tenant);
   // Step 09 MCP Apps
   registerWidgets(server);
   // Step 10
