@@ -14,6 +14,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { NonRetryableError } from "cloudflare:workflows";
 import { createTenantRouter, type RouterEnv } from "../tenant/router.js";
 import { getCurrentMember, isAdminRole, type TenantContext, type TenantEnvelope } from "../tenant/tenant.js";
+import { safeGetMember, recheckPublishAuthority } from "./publish-authority.js";
 import { resolveTenantRouting } from "../auth/caller.js";
 import type { AuthEnv } from "../auth/auth.js";
 import type { HyperdriveLike, TxQueryable } from "../sales/db.js";
@@ -54,21 +55,6 @@ export interface WorkflowEnv extends AuthEnv, RouterEnv {
 export type SalesReportResult =
   | { status: "published"; reportId: string; orgId: string; summary: ReportSummary }
   | { status: "refused"; reportId: string; orgId: string; reason: string };
-
-// ------------------------------------------------------------- membership ----
-
-interface MemberInfo { organizationId: string; userId: string; role: string; }
-
-/** Current membership from D1, or null. Never trusts a cached role; re-reads the `member` table. */
-async function safeGetMember(env: WorkflowEnv, ctx: { userId: string; orgId: string }): Promise<MemberInfo | null> {
-  try {
-    const m = await getCurrentMember(env.AUTH_DB, ctx);
-    if (m.organizationId !== ctx.orgId || m.userId !== ctx.userId) return null; // identity mismatch: fail closed
-    return { organizationId: m.organizationId, userId: m.userId, role: m.role };
-  } catch {
-    return null; // removed member / unknown user -> no rights
-  }
-}
 
 /** Build a current TenantContext for routing. Throws NonRetryableError if the user is no longer an active member. */
 async function requireTenant(env: WorkflowEnv, envelope: { userId: string; orgId: string }): Promise<TenantContext> {
@@ -271,16 +257,14 @@ export class GenerateSalesReport extends WorkflowEntrypoint<WorkflowEnv, SalesRe
     const published = await step.do("publish", STEP_RETRY, async () => {
       const approverUserId = approval.payload?.approverUserId ?? "";
       // Authority at run time: re-read D1 NOW, don't trust the approval event or the role captured at start.
+      const authority = await recheckPublishAuthority(this.env, { orgId, starterUserId: tenant.userId, approverUserId });
+      if (!authority.ok) return { published: false as const, reason: authority.reason };
       const starter = await safeGetMember(this.env, { userId: tenant.userId, orgId });
-      if (!starter) return { published: false as const, reason: "Run starter is no longer an active member of the company." };
-      const approver = await safeGetMember(this.env, { userId: approverUserId, orgId });
-      if (!approver) return { published: false as const, reason: "Approver is no longer an active member of the company." };
-      if (!isAdminRole(approver.role)) return { published: false as const, reason: "Approver is no longer an admin of the company." };
 
       // Re-resolve routing for the (still-member) starter; publish inside one RLS-scoped transaction.
       const routing = await resolveTenantRouting(this.env.HYPERDRIVE, orgId);
       const tenantNow: TenantContext = {
-        userId: tenant.userId, orgId, role: isAdminRole(starter.role) ? "admin" : "member",
+        userId: tenant.userId, orgId, role: isAdminRole(starter?.role ?? "member") ? "admin" : "member",
         tier: routing.tier, databaseBindingName: routing.databaseBindingName,
       };
       await withTenant(router, tenantNow, async (db) => {
