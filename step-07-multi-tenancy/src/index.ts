@@ -1,4 +1,4 @@
-﻿// Step 07: Multi-tenant MCP server. One tenant context per request { orgId, userId, role, tier } from the verified
+// Step 07: Multi-tenant MCP server. One tenant context per request { orgId, userId, role, tier } from the verified
 // token; membership + role re-checked against DB every request. Tenant router: shared Hyperdrive + RLS, OR enterprise
 // own Hyperdrive -> own Neon DB. No tool accepts org_id/user_id. All sales inside forTenant. Company tools added.
 // No connection string in this Worker; query caching OFF; auth + RLS preserved; nothing weakened.
@@ -12,6 +12,9 @@ import { registerSalesTools } from "./sales/sales.js";
 import { registerCompanyTools } from "./tools/company.js";
 import { createTenantRouter, type RouterEnv } from "./tenant/router.js";
 import type { HyperdriveLike } from "./sales/db.js";
+import { handleAcceptInvitation, ACCEPT_INVITATION_PAGE } from "./auth/invitations.js";
+import { renderAcceptInvitationPage } from "./auth/invitation-page.js";
+import { renderSignInPage, SIGN_IN_PAGE } from "./auth/sign-in-page.js";
 
 const SERVER_INFO = { name: "stockroom-inventory-step-07", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
@@ -45,6 +48,21 @@ export const mcp = createMcpHandler((context) => {
 }, { route: ROUTE });
 const envForRequest = new WeakMap<Request, Step07Env>();
 
+/** Read `invitationId` from a JSON or form POST body. Only this field is used; nothing else is trusted. */
+async function readInvitationId(request: Request): Promise<string> {
+  const ct = request.headers.get("content-type") ?? "";
+  try {
+    if (ct.includes("application/json")) {
+      const body = (await request.json()) as Record<string, unknown>;
+      const v = body["invitationId"] ?? body["invitation_id"] ?? body["id"];
+      return typeof v === "string" ? v : "";
+    }
+    const form = await request.formData();
+    const v = form.get("invitationId") ?? form.get("invitation_id") ?? form.get("id");
+    return typeof v === "string" ? v : "";
+  } catch { return ""; }
+}
+
 export default {
   async fetch(request: Request, env: Step07Env, execCtx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -64,7 +82,35 @@ export default {
     }
 
     const p = url.pathname;
-    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/sign-in" || p === "/consent" || p === "/select-company") return auth.handler(request);
+
+    // Step 07 browser sign-in page (self-contained HTML). Reuses Better Auth `/api/auth/sign-in/email`. Does not
+    // weaken auth; unverified users are blocked from protected company functionality. No secret rendered.
+    if (p === SIGN_IN_PAGE && request.method === "GET") {
+      const callback = url.searchParams.get("callbackURL");
+      return new Response(renderSignInPage(callback), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
+    // Step 07 browser invitation acceptance. A SIGNED-IN page; NOT the connector OAuth token. The only caller input
+    // is which invitation id to accept; all checks (session, pending, not expired, email match, verified email) are
+    // re-done by Better Auth on the real auth DB. No org/user id can be injected; no secret is rendered. No email.
+    if (p === ACCEPT_INVITATION_PAGE) {
+      if (request.method === "GET") {
+        const id = url.searchParams.get("id") ?? url.searchParams.get("invitationId");
+        return new Response(renderAcceptInvitationPage(id), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      }
+      if (request.method === "POST") {
+        const invitationId = await readInvitationId(request);
+        const outcome = await handleAcceptInvitation(auth, { invitationId, headers: request.headers });
+        const body = outcome.ok
+          ? { ok: true, organizationId: outcome.organizationId, memberId: outcome.memberId }
+          : { ok: false, code: outcome.code, message: outcome.message };
+        return Response.json(body, { status: outcome.ok ? 200 : outcome.status, headers: { "cache-control": "no-store" } });
+      }
+      return new Response("Method Not Allowed", { status: 405, headers: { allow: "GET, POST" } });
+    }
+
+    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/consent" || p === "/select-company") return auth.handler(request);
     return new Response("Not Found", { status: 404 });
   },
 };
+

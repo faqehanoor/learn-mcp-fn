@@ -23,3 +23,8 @@ export function bypassUrl(): string {
   if (!url) throw new Error("TEST_BYPASS_URL not set (globalSetup must run).");
   return url;
 }
+export function enterpriseConnectorUrl(): string {
+  const url = process.env.TEST_ENTERPRISE_CONNECTOR_URL;
+  if (!url) throw new Error("TEST_ENTERPRISE_CONNECTOR_URL not set (globalSetup must run).");
+  return url;
+}

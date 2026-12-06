@@ -25,6 +25,14 @@ export function isAdminRole(role: OrganizationRole): boolean {
   return role.split(",").map((entry) => entry.trim()).some((entry) => entry === "admin" || entry === "owner");
 }
 
+/** True only if `user.emailVerified` is set. Fail-closed. Used to block UNVERIFIED users from protected company functionality. */
+export async function isUserEmailVerified(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db.prepare(`SELECT emailVerified FROM user WHERE id = ?`).bind(userId).first<{ emailVerified?: number | string | boolean | null }>();
+  if (row == null) return false; // no user row -> not verified
+  const v = row.emailVerified;
+  return v === true || v === 1 || v === "1" || v === "true";
+}
+
 /** Re-read current membership from D1 (never trust token role); throws if not an active member. */
 export async function getCurrentMember(db: D1Database, ctx: Pick<TenantContext, "userId" | "orgId">): Promise<MemberRecord> {
   const row = await db.prepare(`SELECT id, organizationId, userId, role, createdAt FROM member WHERE userId = ? AND organizationId = ? LIMIT 1`).bind(ctx.userId, ctx.orgId).first<MemberRecord>();

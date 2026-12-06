@@ -1,7 +1,10 @@
 // TEST-ONLY local Postgres harness (NOT used by the Worker; NOT a product feature).
-// Creates a throwaway test database + least-privilege roles, applies db/migrations, seeds two companies.
+// Creates throwaway SHARED + ENTERPRISE test databases + least-privilege roles, applies db/migrations to each,
+// and seeds two companies (shared org-demo/org-other, enterprise org-enterprise). The second database exists so the
+// Step-07 tenant router is tested against a real dedicated database, not only a mocked binding.
 // Admin (superuser) connection from env TEST_ADMIN_DATABASE_URL; falls back to a local Docker default.
-// No secrets are printed. Test passwords are randomly generated per run for a throwaway local DB; admin URL from TEST_ADMIN_DATABASE_URL. The committed local default targets a disposable Docker Postgres, never a real/production secret.
+// No secrets are printed. Test passwords are randomly generated per run for a throwaway local DB; admin URL from
+// TEST_ADMIN_DATABASE_URL. The committed local default targets a disposable Docker Postgres, never a real secret.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -14,6 +17,7 @@ const migrationsDir = join(__dirname, "..", "db", "migrations");
 function randomPassword() { return globalThis.crypto.randomUUID().replace(/-/g, '') + globalThis.crypto.randomUUID().replace(/-/g, ''); }
 
 export const TEST_DB = "step06_test";
+export const ENTERPRISE_TEST_DB = "step07_enterprise_test";
 export const OWNER_PASSWORD = randomPassword(); // throwaway, generated, local test DB only
 export const CONNECTOR_PASSWORD = randomPassword(); // throwaway, generated, local test DB only
 export const BYPASS_PASSWORD = randomPassword(); // throwaway, generated, local test DB only
@@ -28,9 +32,10 @@ export async function setupTestDatabase() {
   admin.on("error", () => {});
   await admin.connect();
   try {
-    // fresh database
-    await admin.query(`DROP DATABASE IF EXISTS ${quoteIdent(TEST_DB)} WITH (FORCE)`);
-    await admin.query(`CREATE DATABASE ${quoteIdent(TEST_DB)}`);
+    // fresh databases (drop first so no stale connection/ownership blocks the role reset)
+    for (const dbName of [TEST_DB, ENTERPRISE_TEST_DB]) {
+      await admin.query(`DROP DATABASE IF EXISTS ${quoteIdent(dbName)} WITH (FORCE)`);
+    }
 
     // least-privilege OWNER role (runs migrations; owns schema; NOT superuser; NOBYPASSRLS; can create connector)
     await admin.query(`DROP ROLE IF EXISTS stockroom_owner`).catch(() => {});
@@ -40,15 +45,35 @@ export async function setupTestDatabase() {
     // TEST-ONLY role to PROVE row-level security is what isolates tenants (not our application filtering).
     await admin.query(`CREATE ROLE stockroom_test_bypass LOGIN NOSUPERUSER BYPASSRLS PASSWORD '${BYPASS_PASSWORD}'`);
 
-    const dbName = quoteIdent(TEST_DB);
-    await admin.query(`GRANT CONNECT ON DATABASE ${dbName} TO stockroom_owner`);
-    await admin.query(`GRANT CONNECT ON DATABASE ${dbName} TO stockroom_test_bypass`);
-    await admin.query(`ALTER DATABASE ${dbName} OWNER TO stockroom_owner`);
+    for (const dbName of [TEST_DB, ENTERPRISE_TEST_DB]) {
+      const quoted = quoteIdent(dbName);
+      await admin.query(`CREATE DATABASE ${quoted}`);
+      await admin.query(`GRANT CONNECT ON DATABASE ${quoted} TO stockroom_owner`);
+      await admin.query(`GRANT CONNECT ON DATABASE ${quoted} TO stockroom_test_bypass`);
+      await admin.query(`ALTER DATABASE ${quoted} OWNER TO stockroom_owner`);
+    }
   } finally {
     await admin.end().catch(() => {});
   }
 
-  const ownerUrl = `postgresql://stockroom_owner:${OWNER_PASSWORD}@127.0.0.1:55432/${TEST_DB}`;
+  const ownerUrlFor = (dbName) => `postgresql://stockroom_owner:${OWNER_PASSWORD}@127.0.0.1:55432/${dbName}`;
+  const sharedOwnerUrl = ownerUrlFor(TEST_DB);
+  const enterpriseOwnerUrl = ownerUrlFor(ENTERPRISE_TEST_DB);
+
+  await prepareDatabase(sharedOwnerUrl, ["org-other"]);
+  await prepareDatabase(enterpriseOwnerUrl, ["org-enterprise"]);
+
+  return {
+    TEST_DB,
+    ownerUrl: sharedOwnerUrl,
+    connectorUrl: `postgresql://stockroom_connector:${CONNECTOR_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
+    bypassUrl: `postgresql://stockroom_test_bypass:${BYPASS_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
+    ENTERPRISE_TEST_DB,
+    enterpriseConnectorUrl: `postgresql://stockroom_connector:${CONNECTOR_PASSWORD}@127.0.0.1:55432/${ENTERPRISE_TEST_DB}`,
+  };
+}
+
+async function prepareDatabase(ownerUrl, extraOrgs) {
   const db = new Client({ connectionString: ownerUrl });
   db.on("error", () => {});
   await db.connect();
@@ -82,20 +107,13 @@ export async function setupTestDatabase() {
     await db.query(`REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public FROM stockroom_test_bypass`);
     await db.query(`REVOKE TRUNCATE ON staging.flat_sales FROM stockroom_test_bypass`);
 
-    await seedOrg(db, "org-other");
+    for (const org of extraOrgs) await seedOrg(db, org);
   } finally {
     await db.end().catch(() => {});
   }
-
-  return {
-    TEST_DB,
-    ownerUrl,
-    connectorUrl: `postgresql://stockroom_connector:${CONNECTOR_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
-    bypassUrl: `postgresql://stockroom_test_bypass:${BYPASS_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
-  };
 }
 
-// Seed a second company (matrix tenant). Owner sets app.tenant_id like any tenant-scoped owner script must.
+// Seed a company (matrix tenant). Owner sets app.tenant_id like any tenant-scoped owner script must.
 async function seedOrg(db, org) {
   await db.query("BEGIN");
   try {
@@ -117,7 +135,6 @@ async function seedOrg(db, org) {
 // CLI: `node test/setup-postgres.mjs` prints which DB it prepared (no secrets, no row data).
 if (import.meta.url === `file://${process.argv[1]}`) {
   setupTestDatabase()
-    .then((r) => { console.log(`test database ready: ${r.TEST_DB}`); })
+    .then((r) => { console.log(`test database ready: ${r.TEST_DB} + ${r.ENTERPRISE_TEST_DB}`); })
     .catch((err) => { console.error("setup failed:", String(err.message ?? err)); process.exitCode = 1; });
 }
-

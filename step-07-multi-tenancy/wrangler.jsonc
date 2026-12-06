@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-07-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "4f74f9cc-7620-44ca-9113-12f162b8e81f",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -25,7 +25,10 @@
     "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
     "observability":  {
                           "enabled":  true
-                      }
+                      },
+    // Avoid two copies of Zod in the workerd bundle (ZodLazy is not a constructor,
+    // code 10021); @modelcontextprotocol/core@2.4.0 uses z.lazy + zod/v4. Same fix as step 4.
+    "alias":  { "zod/v4":  "zod" }
 }
 
 

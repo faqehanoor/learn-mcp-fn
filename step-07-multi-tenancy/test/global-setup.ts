@@ -4,16 +4,23 @@
 // @ts-expect-error -- plain-JS test helper has no type declarations
 import { setupTestDatabase } from "./setup-postgres.mjs";
 
-export default async function globalSetup() {
+type TestDatabase = {
+  connectorUrl: string;
+  ownerUrl: string;
+  bypassUrl: string;
+  TEST_DB: string;
+  ENTERPRISE_TEST_DB: string;
+  enterpriseConnectorUrl: string;
+};
+type SetupContext = { provide(key: "testDatabase", value: TestDatabase | null): void };
+
+export default async function globalSetup({ provide }: SetupContext) {
   try {
-    const r = (await setupTestDatabase()) as { connectorUrl: string; ownerUrl: string; bypassUrl: string; TEST_DB: string };
-    process.env.TEST_CONNECTOR_URL = r.connectorUrl;
-    process.env.TEST_OWNER_URL = r.ownerUrl;
-    process.env.TEST_BYPASS_URL = r.bypassUrl;
-    process.env.TEST_DB_READY = "1";
+    const r = (await setupTestDatabase()) as TestDatabase;
+    provide("testDatabase", r);
   } catch (err) {
-    // no reachable Postgres: leave TEST_DB_READY unset; real-Postgres tests skip. Not a secret.
-    process.env.TEST_DB_READY = "0";
+    // Vitest global setup runs separately from test workers; pass readiness through inject/provide.
+    provide("testDatabase", null);
     console.warn("[globalSetup] Postgres test DB not available; real-Postgres tests will be skipped.", (err as Error).message);
   }
 }

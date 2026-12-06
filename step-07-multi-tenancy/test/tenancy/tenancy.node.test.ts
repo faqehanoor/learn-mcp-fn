@@ -1,11 +1,14 @@
-// Step 07 cross-tenant suite (test/tenancy). Two companies: shared-tier + dedicated. Acts as company A, tries to
-// reach company B every way; EVERY attempt must fail. Tenant context from verified token; no org/user input.
+// Step 07 cross-tenant suite (test/tenancy). Two shared-tier companies; the dedicated (enterprise) tier is covered
+// against a real second database in test/tenancy/enterprise-router.node.test.ts. Acts as company A, tries to reach
+// company B every way; EVERY attempt must fail. Tenant context from verified token; no org/user input.
 // Reuses Step-06 forTenant + FORCE RLS + connector role. Real PostgreSQL. No fabricated results.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "../db-vitest.js";
 import type pg from "pg";
 import { forTenant } from "../../src/sales/db.js";
 import { tenantKey, tenantObjectName, tenantEnvelope, tenantSettingsKey, isAdminRole, AuthError, getCurrentMember, type TenantContext } from "../../src/tenant/tenant.js";
 import { connect, connectorUrl, ownerUrl, bypassUrl } from "../pg-client.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 
 const ORG_A = "org-demo";   // shared-tier company
 const ORG_B = "org-other";  // the other company

@@ -1,9 +1,11 @@
 // Step 06 — create_order: strict validation + atomic all-or-nothing transaction + tenant scoping.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { createOrder, OrderValidationError } from "../src/sales/sales.js";
-import { connect, connectorUrl, ownerUrl, bypassUrl } from "./pg-client.js";
+import { connect, connectorUrl, ownerUrl, bypassUrl } from "./pg-client.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 
 const ORG_A = "org-demo";
 const ORG_B = "org-other";

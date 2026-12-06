@@ -3,7 +3,7 @@
 // Per-company settings: Neon (RLS) + Workers KV cache under tenantKey(ctx,'settings'); cache cleared on update.
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { AuthError, isAdminRole, getCurrentMember, tenantKey, tenantSettingsKey, type TenantContext } from "../tenant/tenant.js";
+import { AuthError, isAdminRole, getCurrentMember, tenantKey, tenantSettingsKey, type MemberRecord, type TenantContext } from "../tenant/tenant.js";
 import type { TenantRouter } from "../tenant/router.js";
 
 export type TenantCtx = TenantContext & { tier?: TenantContext["tier"]; databaseBindingName?: string };
@@ -68,10 +68,11 @@ async function readSettings(router: TenantRouter, ctx: TenantContext): Promise<C
 export interface CompanySettings { orgId: string; currency: string; fiscalYearStart: number; salesThreshold: number; }
 
 // --------------------------------------------------------------- membership admin ----
-async function requireAdmin(authDb: D1Database, ctx: TenantContext): Promise<void> {
+async function requireAdmin(authDb: D1Database, ctx: TenantContext): Promise<MemberRecord> {
   // re-check CURRENT membership + admin role against D1 immediately before the admin action
   const current = await getCurrentMember(authDb, ctx);
   if (!isAdminRole(current.role)) throw new AuthError(403, "FORBIDDEN", "Admin role required.");
+  return current;
 }
 
 // --------------------------------------------------------------- registration ----
@@ -117,7 +118,7 @@ export function registerCompanyTools(server: McpServer, authDb: D1Database, kv: 
           `INSERT INTO company_settings (org_id, currency, fiscal_year_start, sales_threshold, updated_at)
            VALUES ($1, COALESCE($2,'USD'), COALESCE($3,1), COALESCE($4,0), now())
            ON CONFLICT (org_id) DO UPDATE SET
-             currency = COALESCE(EXCLUDED.currency, company_settings.currency),
+             currency = COALESCE($2, company_settings.currency),
              fiscal_year_start = COALESCE($3, company_settings.fiscal_year_start),
              sales_threshold = COALESCE($4, company_settings.sales_threshold),
              updated_at = now()
@@ -159,9 +160,12 @@ export function registerCompanyTools(server: McpServer, authDb: D1Database, kv: 
     inputSchema: RemoveMemberInput, outputSchema: RemoveMemberOutput, annotations: ADMIN_DESTRUCTIVE,
   }, async (args) => {
     try {
-      await requireAdmin(authDb, ctx);
-      // can't remove yourself out of admin silently; can't remove from another org; scoped to caller's org
-      await authDb.prepare(`DELETE FROM member WHERE id = ? AND organizationId = ?`).bind(args.memberId, ctx.orgId).run();
+      const current = await requireAdmin(authDb, ctx);
+      // never let an admin silently remove their own access (and leave the company without the caller's session)
+      if (current.id === args.memberId) return err("You cannot remove yourself; ask another admin to remove you.");
+      // scoped to the caller's org: a member id from another company deletes nothing
+      const result = await authDb.prepare(`DELETE FROM member WHERE id = ? AND organizationId = ?`).bind(args.memberId, ctx.orgId).run();
+      if (!result.meta || result.meta.changes === 0) return err("Member not found in your company.");
       return ok({ removedMemberId: args.memberId, ok: true }, `Removed member ${args.memberId}.`);
     } catch (e) { if (e instanceof AuthError) return err(`${e.code}: ${e.message}`); return err("Could not remove member."); }
   });

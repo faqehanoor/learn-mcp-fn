@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { AuthInfo, McpRequestContext } from "@modelcontextprotocol/server";
 import { ORG_CLAIM } from "./options.js";
-import type { TenantTier } from "../tenant/tenant.js";
+import { isUserEmailVerified, type TenantTier } from "../tenant/tenant.js";
 import { forTenant, connectHyperdrive, type HyperdriveLike } from "../sales/db.js";
 
 export type Role = "admin" | "member";
@@ -19,6 +19,9 @@ export async function resolveCaller(claims: AccessTokenClaims): Promise<Caller |
   // re-check membership + CURRENT role against D1 on EVERY request (removed member / demoted admin loses next call)
   const row = await env.AUTH_DB.prepare(`SELECT role FROM member WHERE userId = ? AND organizationId = ?`).bind(userId, orgId).first<{ role: string }>();
   if (!row) return null;                                 // not a member -> no access; token claim alone is insufficient
+  // Step 07: UNVERIFIED email -> no protected company functionality. Verified checked against D1 every request;
+  // membership + tenant isolation checks above are unchanged.
+  if (!(await isUserEmailVerified(env.AUTH_DB, userId))) return null;
   const t = await resolveTenantRouting(env.HYPERDRIVE, orgId);
   return { userId, orgId, role: isAdmin(row.role) ? "admin" : "member", tier: t.tier, databaseBindingName: t.databaseBindingName };
 }
