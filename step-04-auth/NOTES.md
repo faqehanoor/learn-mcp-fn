@@ -2,7 +2,7 @@
 
 ## Live Server URL
 
-**Deployed.** Live origin `https://learn-mcp-step-04.faqehanoor022.workers.dev`; `/mcp` = `https://learn-mcp-step-04.faqehanoor022.workers.dev/mcp`. `wrangler deploy` Current Version ID `c37a175d-8ac2-4647-affe-5dce1866925a`. `BETTER_AUTH_URL` set to that exact origin. See **Phase 3** smoke results below. **ChatGPT end-to-end verified (tools visible; `create_note` + `list_notes`; user-confirmed). claude.ai not separately tested.**
+**Deployed.** Live origin `https://learn-mcp-step-04.faqehanoor022.workers.dev`; `/mcp` = `https://learn-mcp-step-04.faqehanoor022.workers.dev/mcp`. `wrangler deploy` Current Version ID `c37a175d-8ac2-4647-affe-5dce1866925a`. `BETTER_AUTH_URL` set to that exact origin. See **Phase 3** smoke results below. **ChatGPT end-to-end verified (tools visible; `create_note` + `list_notes`; user-confirmed). claude.ai end-to-end verified by the user (screenshots claude1.png, claude2.png, claude3.png; claude1.png: Step-04 tool list; claude2.png: create note; claude3.png: verify note id exists after creation).**
 Local `wrangler dev` previously hit `TypeError: ZodLazy is not a constructor` (workerd `ERR_RUNTIME_FAILURE`); see fix note below. No fabricated deployment. No screenshots (`claude.png`/`chatgpt.png`) or project-defence evidence exist.
 
 ## What I built
@@ -41,7 +41,7 @@ Still required for deploy (NOT set here; not read/printed): **`BETTER_AUTH_SECRE
   Node-pool tests (`test:node`, **41/41**; 23 existing + 18 new OAuth-page tests) are green. `wrangler dev --local`/`wrangler deploy` not verified; ZodLazy fix applied, runtime unverified.
 - No live `/mcp`, no `wrangler deploy`, no `claude.png` + `chatgpt.png`, no project-defence video link (milestone step 4; not fabricated); no screenshots/defence created.
 - **`step-04-done` local tag exists** (`98867d72...`) BUT predates current uncommitted work, is not pushed, and does NOT mark verified completion. No commit/push (your call); re-tag after committing (`step-04-done-v2` if re-tagging after push).
-- Full D1/KV live; **ChatGPT OAuth E2E verified (user-confirmed); claude.ai not separately tested; no project defence; no screenshots committed unless present.**
+- Full D1/KV live; **ChatGPT OAuth E2E verified (user-confirmed); claude.ai end-to-end verified by the user (screenshots claude1.png, claude2.png, claude3.png; claude1.png: Step-04 tool list; claude2.png: create note; claude3.png: verify note id exists after creation); no project defence; no screenshots committed unless present.**
 
 ## What I would do differently next time
 (see Reflection)
@@ -118,4 +118,4 @@ pm run typecheck,
 pm run build, and 
 pm run test:node **41/41** all pass (exit 0).
 - **No secrets in repo**; BETTER_AUTH_SECRET set via wrangler secret put (name only); no oauthClient.clientSecret/jwks.privateKey. No screenshots/defence. No tag; commit is WIP.
-- ChatGPT end-to-end verified. claude.ai not separately tested.
+- ChatGPT end-to-end verified. claude.ai end-to-end verified by the user (screenshots claude1.png, claude2.png, claude3.png; claude1.png: Step-04 tool list; claude2.png: create note; claude3.png: verify note id exists after creation).
