@@ -87,8 +87,11 @@ real `company_settings` + RLS (partial update preserves other fields, KV key is 
 cross-company/self removal refused).
 
 ## Not done
-**Not deployed.** Step-6 `wrangler deploy` blocked pre-upload `ZodLazy is not a constructor` (`code 10021`); Step-7
-shares it; not retried/bypassed. **No live `/mcp`, no Claude/ChatGPT screenshots, no enterprise cloud DB (not created;
-local dedicated DB used in tests; no paid/no sign-in), no per-company SSO, no browser invite-acceptance page,
-no tag/push/PR/submit.** No secrets.
+**Not deployed.** The `ZodLazy is not a constructor` (`code 10021`) startup blocker is **resolved** (`zod/v4`→`zod`
+alias in `wrangler.jsonc` + `vite.config.ts`, same fix as step 4; `wrangler deploy --dry-run` + `wrangler check
+startup` pass); a real `wrangler deploy` was not run because step-07 Hyperdrive/KV ids, a reachable Neon `step-07`
+branch + owner URL, remote D1 migrations and `BETTER_AUTH_SECRET` are unavailable in this environment. **No live
+`/mcp`, no Claude/ChatGPT screenshots, no enterprise cloud DB (not created; local dedicated DB used in tests; no
+paid/no sign-in), no per-company SSO (optional).** Browser invite-acceptance page **is** added and Node-tested; not
+live-verified. **Locally committed + tagged `step-07-done`; no push/PR/submit.** No secrets.
 
