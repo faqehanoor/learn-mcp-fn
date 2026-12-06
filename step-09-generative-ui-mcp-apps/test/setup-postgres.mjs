@@ -44,6 +44,21 @@ export async function setupTestDatabase() {
     await admin.query(`GRANT CONNECT ON DATABASE ${dbName} TO stockroom_owner`);
     await admin.query(`GRANT CONNECT ON DATABASE ${dbName} TO stockroom_test_bypass`);
     await admin.query(`ALTER DATABASE ${dbName} OWNER TO stockroom_owner`);
+
+    // pgvector on a local `pgvector/pgvector` image is NOT a trusted extension, so `CREATE EXTENSION vector`
+    // (migration 0008) run as NOSUPERUSER `stockroom_owner` would fail with "permission denied to create extension".
+    // Pre-create it as the admin/superuser inside the test DB; the migration's `CREATE EXTENSION IF NOT EXISTS vector` then no-ops.
+    // On Neon, `CREATE EXTENSION vector` is allowed for the owner anyway. Pure-logic tests don't need this; real-Postgres
+    // tests still fail honestly if pgvector is unavailable. No secrets printed.
+    try {
+      const adminUrl = new URL(ADMIN_URL);
+      adminUrl.pathname = `/${TEST_DB}`;
+      const adminDb = new Client({ connectionString: adminUrl.toString() });
+      adminDb.on("error", () => {});
+      await adminDb.connect();
+      try { await adminDb.query(`CREATE EXTENSION IF NOT EXISTS vector`); }
+      finally { await adminDb.end().catch(() => {}); }
+    } catch { /* pgvector unavailable in this local image; migration 0008 will report it honestly */ }
   } finally {
     await admin.end().catch(() => {});
   }

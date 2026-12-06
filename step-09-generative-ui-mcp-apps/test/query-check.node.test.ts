@@ -1,12 +1,14 @@
 // Step 06 — check of the QUERIES THEMSELVES (not just data). Every business query issued by every tool must be
 // org-scoped (org_id), on top of row-level security. Captures the real SQL emitted by each tool (as the connector
 // role) and asserts org_id; also runs a no-org query as a BYPASSRLS role to show it would leak without RLS.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
 import type pg from "pg";
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerSalesTools } from "../src/sales/sales.js";
 import { assertAllOrgScoped, referencesBusinessTable } from "../src/sales/query-check.js";
-import { connect, connectorUrl, bypassUrl } from "./pg-client.js";
+import { connect, connectorUrl, bypassUrl } from "./pg-client.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 
 const ORG_A = "org-demo";
 const ORG_B = "org-other";

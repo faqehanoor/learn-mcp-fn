@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { WIDGET_HTML } from "./widgets-html.gen.js";
 
 export { RESOURCE_MIME_TYPE };
 
@@ -14,6 +15,11 @@ export const WIDGETS = {
 } as const;
 
 function widgetHtml(file: string): string {
+  // Prefer HTML embedded at build time: Cloudflare Workers has no runtime filesystem, and
+  // `npm run build:widgets` always runs before bundling/deploy. Falls back to reading the
+  // freshly built file (Node / wrangler dev) and then to a clear "not built" notice.
+  const embedded = WIDGET_HTML[file];
+  if (embedded) return embedded;
   const path = join(process.cwd(), "widgets", "dist", `${file}.html`);
   try { return readFileSync(path, "utf8"); } catch { return `<!doctype html><meta charset="utf-8"><div id="root">Widget not built. Run npm run build:widgets.</div>`; }
 }

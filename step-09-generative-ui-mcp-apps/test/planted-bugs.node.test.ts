@@ -4,11 +4,13 @@
 //   Bug C: a tool query with no org_id in its WHERE     -> matrix canNOT catch it (RLS still hides other tenant);
 //                                                          a check of the queries themselves catches it
 // Bugs are created inside rolled-back transactions or restored in `finally`; nothing is left in the DB.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { assertAllOrgScoped, assertOrgScopedSql, referencesBusinessTable, QueryScopeError } from "../src/sales/query-check.js";
-import { connect, connectorUrl, ownerUrl, bypassUrl } from "./pg-client.js";
+import { connect, connectorUrl, ownerUrl, bypassUrl } from "./pg-client.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 
 const ORG_A = "org-demo";
 const ORG_B = "org-other";
