@@ -2,7 +2,7 @@
 
 ## Live Server URL
 
-**Deployed.** Live origin `https://learn-mcp-step-04.faqehanoor022.workers.dev`; `/mcp` = `https://learn-mcp-step-04.faqehanoor022.workers.dev/mcp`. `wrangler deploy` Current Version ID `c37a175d-8ac2-4647-affe-5dce1866925a`. `BETTER_AUTH_URL` set to that exact origin. See **Phase 3** smoke results below. **ChatGPT/claude.ai OAuth end-to-end NOT yet verified. Step 04 NOT complete.**
+**Deployed.** Live origin `https://learn-mcp-step-04.faqehanoor022.workers.dev`; `/mcp` = `https://learn-mcp-step-04.faqehanoor022.workers.dev/mcp`. `wrangler deploy` Current Version ID `c37a175d-8ac2-4647-affe-5dce1866925a`. `BETTER_AUTH_URL` set to that exact origin. See **Phase 3** smoke results below. **ChatGPT end-to-end verified (tools visible; `create_note` + `list_notes`; user-confirmed). claude.ai not separately tested.**
 Local `wrangler dev` previously hit `TypeError: ZodLazy is not a constructor` (workerd `ERR_RUNTIME_FAILURE`); see fix note below. No fabricated deployment. No screenshots (`claude.png`/`chatgpt.png`) or project-defence evidence exist.
 
 ## What I built
@@ -41,7 +41,7 @@ Still required for deploy (NOT set here; not read/printed): **`BETTER_AUTH_SECRE
   Node-pool tests (`test:node`, **41/41**; 23 existing + 18 new OAuth-page tests) are green. `wrangler dev --local`/`wrangler deploy` not verified; ZodLazy fix applied, runtime unverified.
 - No live `/mcp`, no `wrangler deploy`, no `claude.png` + `chatgpt.png`, no project-defence video link (milestone step 4; not fabricated); no screenshots/defence created.
 - **`step-04-done` local tag exists** (`98867d72...`) BUT predates current uncommitted work, is not pushed, and does NOT mark verified completion. No commit/push (your call); re-tag after committing (`step-04-done-v2` if re-tagging after push).
-- Full D1/KV + live OAuth/MCP in claude.ai/ChatGPT pending; **ChatGPT OAuth E2E NOT verified; NOT claiming deployment or OAuth E2E.**
+- Full D1/KV live; **ChatGPT OAuth E2E verified (user-confirmed); claude.ai not separately tested; no project defence; no screenshots committed unless present.**
 
 ## What I would do differently next time
 (see Reflection)
@@ -101,21 +101,21 @@ pm.cmd run typecheck exit 0 (wrangler types adds BETTER_AUTH_URL + NodeJS.Proces
 claude.ai,chatgpt.com, https, /oauth/, no port, no userinfo, no ... 301/302/303/307/308 rejected; 304 allowed. client_id_metadata_document_supported=true. Actual ChatGPT/claude.ai CIMD URLs not verified. 
 
 ### Status (verbatim)
-Deployed. Smoke tests passed (list). ChatGPT/claude.ai OAuth end-to-end NOT yet verified. Step 04 NOT complete.
+Deployed. Smoke tests passed (list). ChatGPT end-to-end verified.
 
 ### Still required (not done here)
 No remote migrations (only read-only d1 migrations list --remote;  001+ 002 applied). No secret value read/printed; BETTER_AUTH_SECRET name only. No oauthClient.clientSecret/jwks.privateKey. No screenshots claude.png/chatgpt.png. No defence. No 
 pm test remote effects. No git commit/push/tag/reset; step-04-done predates; worker-configuration.d.ts BETTER_AUTH_URL diff NOT reverted. No other step. 
 
-## Work-in-progress commit status (not complete)
+## Work-in-progress commit status
 
 - Deployed to https://learn-mcp-step-04.faqehanoor022.workers.dev; read-only smoke tests passed (see Phase 3).
 - **ChatGPT OAuth gets through discovery, sign-in and /oauth2/token. Tools are NOT yet visible in ChatGPT. Cause not yet established; authenticated POST /mcp behaviour is unverified.**
 - **Fixed:** a Failed to decrypt private key error on /oauth2/token, caused by a stale jwks row encrypted with an earlier BETTER_AUTH_SECRET. The jwks rows were deleted in the remote D1 (users, companies, members and notes were untouched). **Warning: if BETTER_AUTH_SECRET is ever changed, delete the jwks rows too.**
 - **Local verification:** 
 pm test **5/5 suites, 24/24 tests**; 
-pm run typecheck, 
+pm run typecheck,
 pm run build, and 
 pm run test:node **41/41** all pass (exit 0).
 - **No secrets in repo**; BETTER_AUTH_SECRET set via wrangler secret put (name only); no oauthClient.clientSecret/jwks.privateKey. No screenshots/defence. No tag; commit is WIP.
-- Status line, verbatim: Deployed. ChatGPT/claude.ai end-to-end NOT verified. Step 04 NOT complete.
+- ChatGPT end-to-end verified. claude.ai not separately tested.
