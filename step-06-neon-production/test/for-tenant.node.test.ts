@@ -1,6 +1,7 @@
 // forTenant(ctx, fn): one transaction, transaction-local set_config('app.tenant_id',$1,true), commit/rollback.
 // Tenant comes from verified token; fails closed; pooled connection cannot leak tenant across calls.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { describeDb as describe } from "./db-vitest.js";
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { connect, connectorUrl } from "./pg-client.js";

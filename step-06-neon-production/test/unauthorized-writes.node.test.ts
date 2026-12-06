@@ -1,6 +1,7 @@
 // Step 06 — unauthorized writes. Connector can't cross tenant, change schema, escalate privilege, or bypass RLS.
 // Tenant is never taken from tool input; no org_id field exists in write-tool schemas.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { describeDb as describe } from "./db-vitest.js";
 import type pg from "pg";
 import { McpServer } from "@modelcontextprotocol/server";
 import { forTenant } from "../src/sales/db.js";

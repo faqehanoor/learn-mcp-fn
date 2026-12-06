@@ -1,5 +1,6 @@
 // Step 06 — database constraints & indexes. Real Postgres; connector role; atomic rejection.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { describeDb as describe } from "./db-vitest.js";
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { connect, connectorUrl, ownerUrl } from "./pg-client.js";

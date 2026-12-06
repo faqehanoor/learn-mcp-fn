@@ -3,6 +3,7 @@
 // org_id comes from the VERIFIED caller token; no org/user tool inputs. No tool ever takes a company id.
 // Database reached ONLY through Cloudflare Hyperdrive (env.HYPERDRIVE); no connection string in this Worker;
 // the connection string is server-side only and never a tool input or logged. Hyperdrive query caching is OFF.
+import "zod/v4";
 import { createMcpHandler } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";

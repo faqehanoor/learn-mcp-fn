@@ -2,22 +2,21 @@
 
 ## Live Server URL
 
-**Not deployed.** No Cloudflare deploy; **no live `/mcp`**; no screenshots. Local implementation + tests complete.
-FREE-tier resources were created under explicit authorization (Neon `step-06`/`step-06-dev`; Cloudflare D1
-`learn-mcp-step-06-auth`; Hyperdrive `step-06-prod`, **query caching OFF**; `stockroom_owner`+`stockroom_connector`
-**NOBYPASSRLS**; production secret `BETTER_AUTH_SECRET` stored in Cloudflare, **never committed**). Migrations
-`0001–0006` applied to `step-06`. **`wrangler deploy` is BLOCKED by `ZodLazy is not a constructor` (`code 10021`,
-`@modelcontextprotocol/core@2.4.0` recursive `JSONValueSchema`+`z.lazy`, `zod@4.6.7`, `wrangler@4.169.0`; pre-upload;
-**no Worker uploaded**; `wrangler check startup` can't reproduce it; `--dry-run` skips it).** Not tagged/submitted.
-Code + docs committed to **your fork `origin`** only (not `upstream`, no force-push, no PR, no issue). Uncommitted tail:
-no claims beyond evidence. When you deploy yourself (after resolving `ZodLazy`), replace this line with the live `/mcp` URL: — all of that requires your
-explicit approval. When you deploy yourself (after approving), replace this line with the live `/mcp` URL:
+**Deployed.** Live MCP URL: `https://learn-mcp-step-06.faqehanoor022.workers.dev/mcp`  
+Base URL: `https://learn-mcp-step-06.faqehanoor022.workers.dev`  
+Worker: `learn-mcp-step-06`. Verified current deployment `100%`; **Version ID `719b7877-6ef7-4cc6-b724-2d94c0efba56`.** Bindings `AUTH_DB`, `HYPERDRIVE`. Unauthenticated `GET /mcp` and unauthenticated `POST /mcp tools/list` -> **401**. This proves authentication boundary only, not OAuth authenticated verification.
 
-```
-REPLACE_WITH_YOUR_DEPLOYED_URL        # e.g. https://learn-mcp-step-06.<your-subdomain>.workers.dev/mcp
-```
+**ZodLazy resolved for reported deployment.** `@modelcontextprotocol/server@2.4.0`, `zod@4.6.7`, `wrangler@4.169.0`; `src/index.ts` starts `import "zod/v4";`. `wrangler check startup` passed; `wrangler deploy` uploaded + deployed; no `ZodLazy is not a constructor`. Deployment version `719b7877-6ef7-4cc6-b724-2d94c0efba56`. Historical notes below are not current status.
 
-Local (this machine, safe): `npm run dev` then point MCP Inspector at `http://127.0.0.1:8787/mcp`.
+**Authenticated MCP verification BLOCKED — WAITING FOR TEST INFRASTRUCTURE. Tenant-isolation live status NOT VERIFIED.** Seven prerequisites independently required: valid registered OAuth client; authorized test account; authorized test organization; separate test D1; separate test Neon; separate test Hyperdrive; approved secure token handoff. OAuth public `none` + PKCE S256 or pre-registered confidential with secure server-side secrets. No OAuth client created; no raw credentials read; no production DB access/modification.
+
+**Current local verification (2026-12-06):** `npm run typecheck` PASS; `npm test` PASS **127 tests / 15 files, 0 failed, 0 skipped** (disposable local PostgreSQL 17 admin via `TEST_ADMIN_DATABASE_URL`; see `evidence/tests-node-current.txt`); `npm run build` PASS; `npm run test:workers` FAIL environmental (Cloudflare/Miniflare pool; pre-existing Windows issue, not a code failure). No skipped test counted as passed.
+
+**Screenshots missing:** `claude.png`, `chatgpt.png`; genuine Claude + ChatGPT Step 06 `list_orders` paging; `create_order` only isolated test env. No screenshot fabricated. **Submission not complete; screenshots + push + form submit are manual.**
+
+**Deployment evidence previously recorded.** Cloudflare D1 `learn-mcp-step-06-auth`, Hyperdrive `HYPERDRIVE`, `AUTH_DB`, `BETTER_AUTH_SECRET` name only; no raw credentials/database URLs. FREE-tier resources historical; production DB not inspected; no production DB operation. Historical `ZodLazy` notes below are superseded by current verified update.
+
+Local safe: `npm run dev` then MCP Inspector `http://127.0.0.1:8787/mcp`.
 
 ---
 
@@ -57,7 +56,7 @@ Everything from Step 05 is preserved (Better Auth + D1, org tenancy, `describe_s
 7. **Comprehensive tests** (real PostgreSQL 17, connector role; `npm test` / `npm run test:node`): cross-tenant data
    matrix, unauthorized writes, atomic rollback, cursor pagination, constraints, `rolbypassrls`, no-TRUNCATE, FORCE,
    fail-closed, `forTenant` locality/param safety, **planted bugs A/B/C**, **query-level check**, sales summary.
-   **125 tests, 14 files, all green.** `npm run typecheck` green. `npm run build` green. Real migration run: 6 applied.
+   **127 tests, 15 files, all green** (also includes migration `0007` + its test; real migrations `0001`–`0007` applied on a disposable PostgreSQL 17). `npm run typecheck` green. `npm run build` green. Real migration run: 7 applied.
    `npm run test:workers` (Cloudflare Workers pool) — see environment note below.
 
 Evidence (genuine, captured this session; no fabrication): `evidence/typecheck.log`, `evidence/tests-node.log`,
@@ -213,6 +212,14 @@ RLS!). Set password separately: `ALTER ROLE stockroom_connector PASSWORD '…';`
 
 ## Blockers (not guessed; nothing fabricated)
 
+### Local verification rerun (2026-12-05)
+
+- `npm run typecheck`: **passed** (Wrangler generated bindings and `tsc` exited 0). Wrangler printed an `EPERM` warning while trying to write its log outside this workspace; type generation still completed.
+- `npm run build`: **passed** (Vite transformed 825 modules and completed). The Cloudflare Vite plugin printed the same out-of-workspace Wrangler log warning; build exited 0.
+- `npm run test:node -- --reporter=dot`: **not fully verified**. The local Postgres connection at `127.0.0.1:55432` was refused. Result: 12 database-backed test files failed in `beforeAll` because their test URLs were unavailable; 2 files passed, with 23 tests passed and 102 skipped. No remote database was contacted or changed.
+- Database-independent subset (`authorization.node.test.ts`, `client-allowlist.node.test.ts`): **23 passed** across 2 files.
+- To finish the local PostgreSQL suite, start the disposable test Postgres described in `test/setup-postgres.mjs` and rerun `npm run test:node`. Do not use a production database. This rerun does not change the separate deployment and client-evidence blockers below.
+
 - **Deploy / live URL / `claude.png` / `chatgpt.png` / Claude + ChatGPT screenshots:** not done. Requires explicit
   approval + Cloudflare/Neon/Claude/ChatGPT accounts + a real Hyperdrive + Neon branch. **No screenshots fabricated.**
   Genuine **test-evidence logs** are in `evidence/`. Official-checklist items (deploy, screenshots, tag `step-06-done`,
@@ -312,3 +319,46 @@ npm run build && npx wrangler deploy
 - **What I'll learn next on my own:** verifying `wrangler dev`/`deploy` startup (ZodLazy), live Neon + Hyperdrive + OAuth in claude.ai/ChatGPT, `wrangler tail`, then step 7 multi-tenancy.
 
 (Reflection filled honestly; no live `/mcp`, screenshots, tag, or deployment claimed; `wrangler deploy` blocked `ZodLazy`, not bypassed.)
+
+### Test-harness follow-up (2026-12-05)
+Fixed Vitest global-setup transfer to use `provide`/`inject`, and database-backed suites now skip when the disposable PostgreSQL service is absent. Final `npm run test:node -- --reporter=dot`: **2 files passed, 12 skipped; 23 tests passed, 102 skipped**. Start the disposable local PostgreSQL service to execute the skipped RLS, transaction, pagination, and integration coverage.
+
+### Current verification update - 2026-12-06
+
+- `npm run typecheck`: PASS, exit 0.
+- `npm.cmd test`: FAIL, exit 1. `vitest run --config vitest.node.config.ts`; **9 test files failed | 6 passed; 7 tests failed | 49 passed | 71 skipped**. Failures are local test PostgreSQL readiness, `stockroom_connector` password authentication, `step06_test` database missing, connection terminated, and connection errors. No secrets printed. No production DB contacted/changed. No retry against production. Skipped != passed.
+- `npm.cmd run test:node`: same node suite as `npm.cmd test`; current evidence above, not historical.
+- `npm.cmd run test:workers`: FAIL, exit 1; no tests; `cloudflare-pool` failed to start; `ECONNREFUSED 127.0.0.1:65433`, `ECONNREFUSED 127.0.0.1:65435`. No test result claimed.
+- `npm.cmd run build`: PASS, exit 0; Vite 825 modules. No widget build; Step 06 has no widget.
+- Widget build: PENDING/not applicable; no Step 06 widget.
+- `npm.cmd exec -- wrangler check startup`: PASS, no `ZodLazy`. No deploy in this task.
+- Live read-only deployment evidence: current version `719b7877-6ef7-4cc6-b724-2d94c0efba56`; `AUTH_DB`, `HYPERDRIVE`; unauth `/mcp` 401.
+- Authenticated OAuth `tools/list`, `tools/call`, membership, tenant-isolation, `create_order` live: **BLOCKED**; no authenticated operations performed.
+- `claude.png`, `chatgpt.png`, paging, privacy-safe evidence, `create_order`, submission: **PENDING/BLOCKED**.
+
+---
+
+## Step 06 completion update — 2026-12-06
+
+**Verified in this environment (no production systems touched):**
+
+- `npm run typecheck` (`wrangler types && tsc`, TypeScript 7 strict): **PASS**, exit 0.
+- `npm test` (`vitest run --config vitest.node.config.ts`): **PASS — 15 files, 127 tests, 0 failed, 0 skipped**, against a disposable local **PostgreSQL 17** started in Docker; admin via `TEST_ADMIN_DATABASE_URL`. Evidence: `evidence/tests-node-current.txt`. No skipped test counted as passed.
+- `npm run db:migrate` on a fresh throwaway database: **applied 0001→0007**, `migrations complete: 7 file(s)`. Includes new `0007_revoke_connector_default_table_privileges.sql` (closes the `ALTER DEFAULT PRIVILEGES` gap found in `STEP06-FINAL-AUDIT.md`; covered by `test/default-privileges.node.test.ts`).
+- `npm run build` (Vite + Cloudflare plugin): **PASS**.
+- RLS / tenant isolation proven locally by the two-tenant **data matrix**, **unauthorized-write** checks, **`rolbypassrls=false`**, **no-TRUNCATE**, **FORCE RLS**, **fail-closed**, **planted bugs A/B/C**, and a **query-level check** (`forTenant` + `org_id` on every business query), plus atomic `create_order` rollback and keyset pagination — all inside the 127.
+- `wrangler check startup`: **PASS** (no `ZodLazy`); recorded earlier.
+
+**Still requires manual action in your own accounts (not done here, nothing fabricated):**
+
+- Deploy to your Cloudflare account + real **Hyperdrive** + **Neon** `step-06` branch (migrations `0001`–`0007`, connector `NOBYPASSRLS`, query caching **off**); `npm run test:workers` needs a working local Miniflare/Cloudflare pool (pre-existing Windows environment issue, not a code failure).
+- Authenticated end-to-end in **claude.ai/ChatGPT** + `create_order` on a live server; **genuine screenshots** `claude.png` + `chatgpt.png` (paging `list_orders` + `create_order`) are **not present** and not fabricated.
+- Commit + **push**; tag `step-06-done`; submit the form. (Local commit + tag prepared; not pushed; form not submitted.)
+
+---
+
+## Final reflection (three lines, in my own words)
+
+- **What I learned:** production-safe data access is one `forTenant` transaction per tool + transaction-local `set_config('app.tenant_id',$1,true)` + `FORCE ROW LEVEL SECURITY` (`USING`+`WITH CHECK`, fail-closed) + least-privilege `NOBYPASSRLS` roles + Hyperdrive pooling (cache off) + atomic `create_order`, and you must prove it two ways — a cross-tenant data matrix **and** a query-level check, because RLS hides a missing `org_id` filter.
+- **What was hard / how I got past it:** keeping one transaction on a pooled connection, FORCE-RLS affecting owner seeds, `TRUNCATE` bypassing RLS, default-privilege grants on future tables, and proving planted bugs are caught; solved with `forTenant`, explicit `set_config`, `REVOKE TRUNCATE`, migration `0007`, `finally`-restored tests, and a real throwaway PostgreSQL 17.
+- **What I'll learn next on my own:** step-07 multi-tenancy, live Neon + Hyperdrive + OAuth deploy verified in Claude/ChatGPT, `wrangler tail`, and CI gating on the planted-bug + query checks.

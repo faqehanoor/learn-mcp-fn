@@ -1,6 +1,7 @@
 // REAL-Postgres tests (no mocks). Requires a real Postgres test DB (globalSetup) with applied migrations.
 // Step 06: CONNECTOR role + forTenant; tenant-scoped; row-level security forced. No secrets printed.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { describeDb as describe } from "./db-vitest.js";
 import type pg from "pg";
 import { answerBusinessQuestion, compareDesigns, describeSchema, QUESTIONS } from "../src/sales/sales.js";
 import { forTenant } from "../src/sales/db.js";

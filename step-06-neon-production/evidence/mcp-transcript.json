@@ -83,23 +83,31 @@
     "structuredContent": {
       "orders": [
         {
-          "order_id": "ord_1a7788ec-0d38-4034-bbeb-fd4f4afc0835",
+          "order_id": "ord_f83027fd-a75c-4589-8647-9ed233246ef6",
           "customer_id": "cust-1",
-          "ordered_at": "2026-12-04T08:10:44.927Z",
+          "ordered_at": "2026-12-06T16:48:41.894Z",
           "line_count": 1,
           "total_quantity": 1,
           "order_total": 39.99
         },
         {
-          "order_id": "ord_24c09f0b-1847-46a2-b460-f55de48ba5ca",
+          "order_id": "ord_50caee41-0aa2-4bbc-8395-73547aa8fa27",
           "customer_id": "cust-1",
-          "ordered_at": "2026-12-04T08:10:30.368Z",
+          "ordered_at": "2026-12-06T16:48:10.095Z",
           "line_count": 1,
           "total_quantity": 1,
           "order_total": 39.99
         },
         {
-          "order_id": "ordA-1796371811477-0044",
+          "order_id": "ord_583e173b-1d87-4720-bf1a-9b1bec6df884",
+          "customer_id": "cust-1",
+          "ordered_at": "2026-12-06T16:47:34.506Z",
+          "line_count": 1,
+          "total_quantity": 1,
+          "order_total": 39.99
+        },
+        {
+          "order_id": "ordA-1796575699371-0044",
           "customer_id": "cust-p",
           "ordered_at": "2026-06-01T00:00:44.000Z",
           "line_count": 1,
@@ -107,23 +115,15 @@
           "order_total": 1
         },
         {
-          "order_id": "ordA-1796371811477-0043",
+          "order_id": "ordA-1796575699371-0043",
           "customer_id": "cust-p",
           "ordered_at": "2026-06-01T00:00:43.000Z",
           "line_count": 1,
           "total_quantity": 1,
           "order_total": 1
-        },
-        {
-          "order_id": "ordA-1796371811477-0042",
-          "customer_id": "cust-p",
-          "ordered_at": "2026-06-01T00:00:42.000Z",
-          "line_count": 1,
-          "total_quantity": 1,
-          "order_total": 1
         }
       ],
-      "next_cursor": "eyJ0IjoiMjAyNi0wNi0wMVQwMDowMDo0Mi4wMDBaIiwibyI6Im9yZEEtMTc5NjM3MTgxMTQ3Ny0wMDQyIn0",
+      "next_cursor": "eyJ0IjoiMjAyNi0wNi0wMVQwMDowMDo0My4wMDBaIiwibyI6Im9yZEEtMTc5NjU3NTY5OTM3MS0wMDQzIn0",
       "limit": 5,
       "scopedToOrg": "org-demo"
     }
@@ -138,17 +138,17 @@
     "structuredContent": {
       "group_by": "customer",
       "totals": {
-        "orders": 48,
-        "units": 49,
-        "revenue": 254.47
+        "orders": 49,
+        "units": 50,
+        "revenue": 294.46
       },
       "groups": [
         {
           "key": "cust-1",
           "label": "Ada Lovelace",
-          "orders": 3,
-          "units": 4,
-          "revenue": 209.47
+          "orders": 4,
+          "units": 5,
+          "revenue": 249.46
         },
         {
           "key": "cust-p",
@@ -165,13 +165,13 @@
     "content": [
       {
         "type": "text",
-        "text": "Created order ord_942ec2d9-b3b4-4fc7-89a5-c36bbb4e65da (1 line(s), total 39.99)."
+        "text": "Created order ord_5a03ee71-ec09-407f-a3c0-8f868337c801 (1 line(s), total 39.99)."
       }
     ],
     "structuredContent": {
-      "order_id": "ord_942ec2d9-b3b4-4fc7-89a5-c36bbb4e65da",
+      "order_id": "ord_5a03ee71-ec09-407f-a3c0-8f868337c801",
       "customer_id": "cust-1",
-      "ordered_at": "2026-12-04T08:10:49.350Z",
+      "ordered_at": "2026-12-06T16:49:36.455Z",
       "org_id": "org-demo",
       "line_count": 1,
       "total_quantity": 1,
