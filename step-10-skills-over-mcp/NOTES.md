@@ -7,11 +7,11 @@ Widgets require `npm run build:widgets`. No fabricated deployment. **Milestone (
 
 ## What I built
 Skills over MCP extension (`SkillsExtension`, `SkillSource`, `@modelcontextprotocol/server/ext/skills`, `SKILLS_LIST_METHOD`/`SKILLS_GET_METHOD`):
-- shared `monthly-sales-review` skill (`skills/`, no company data; `cacheScope public`);
+- shared `monthly-sales-review` skill (`skills/`, no company data);
 - per-company `company-playbook` skill rendered from DB `company_playbook` (`org_id`; `forTenant`; `cacheScope private`);
 - per-company skills listed + served only to that company; identical not-found for no-caller; `cacheScope private` for per-company results;
 - `resources/read` returns a `SkillReadResult` `{ text, mimeType }` (not an MCP `{ contents }` envelope); `skills/list`, `skills/get`, `resources/read`;
-- one extension per server, `strict:false`, `cacheHint CACHE_PRIVATE`, registered before connecting; **fallback: rest of server works if client lacks skills**;
+- one extension per server, `strict:false`, extension-wide `cacheHint CACHE_PRIVATE`, registered before connecting; this SDK version applies one cache scope to all skills, so even the shared skill is privately cached; **fallback: rest of server works if client lacks skills**;
 - client-support status vs client matrix noted; tenant isolation preserved (step-7/8/9 server, Better Auth + Hyperdrive + RLS; no org/user input;
   membership/role re-checked per request; shared skill no company data; per-company results not public-cached); MCP Apps widgets (step 9) retained.
 No secrets; `.dev.vars.example` added; no `NOTES.md` fabrication.
@@ -34,11 +34,19 @@ Fixed `read()` to return `{ text, mimeType }`; removed `as SkillReadResult`. `np
 ## Known blockers (not done; honest)
 - `wrangler dev`/`wrangler deploy` not verified (workerd/creds in sandbox); ZodLazy fix step-4; `npm run build && wrangler deploy`.
 - No live `/mcp`, no `claude.png` + `chatgpt.png` (monthly-sales-review + company playbook in Claude/ChatGPT or client-support note),
-  no project-defence video link (milestone step 10; not recorded), no `step-10-done`, no commit/push.
+  no project-defence video link (milestone step 10; not recorded); work committed locally and tagged `step-10-done`, not pushed; no `step-10-done` on origin.
 - `REPLACE_WITH_YOUR_*` placeholders; SETTINGS_KV/D1/Hyperdrive ids; `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`; `DATABASE_URL` (migrations only);
   `BETTER_AUTH_*`; `WORKERS_AI_API_TOKEN`; `EMBEDDER`; `ENTERPRISE_DATABASE_URLS`; query caching OFF; pgvector (step 8+).
 - Skills extension client support partial; fallback verified only locally; **`node:fs` read on Workers** not verified; live MCP not verified.
 - Postgres tests need admin PG + pgvector; `TEST_DB_READY` contradiction (repo) not re-fixed here.
+
+## Local verification rerun (2026-12-05)
+- Added `test/skills.node.test.ts` for shared/per-company listing, tenant-scoped `skills/get` digest changes, `resources/read` isolation, unavailable callers, and denial of member playbook updates.
+- Focused Skills tests: **3 passed**.
+- `npm run typecheck`: **passed** (Wrangler generated bindings and TypeScript checking completed). Wrangler printed an `EPERM` warning while writing logs outside this workspace.
+- `npm run build`: **passed** (three self-contained widget files plus Worker bundle). Vite warned that `inlineDynamicImports` is ignored with single-file code splitting disabled; the bundle completed. Wrangler printed the same out-of-workspace log warning.
+- Full `npm run test:node -- --reporter=dot`: **blocked** by local PostgreSQL at `127.0.0.1:55432` refusing the connection. Result: 13 database-backed suites failed setup because `TEST_CONNECTOR_URL` was unavailable; 3 files passed, with 26 tests passed and 116 skipped. No remote database was contacted.
+- Live deployment, client support checks, screenshots and the Step 10 defence remain pending. No deployment was attempted.
 
 ## What I would do differently next time
 (see Reflection)
@@ -48,4 +56,6 @@ Fixed `read()` to return `{ text, mimeType }`; removed `as SkillReadResult`. `np
 - **What was hard / how I got past it:** `SkillReadResult` vs `{contents}` (TS2352); generated `SkillReadResult` shape; missing lockfile + pinned `@cloudflare/vite-plugin`/`workerd`; widget single-file build.
 - **What I'll learn next on my own:** live skills in claude.ai/ChatGPT; skill `cacheScope`; `memorySkillFiles`/storage-backed shared skills; retrieval/tenant tests against real Neon+pgvector; then milestone defence.
 
-(No deployment/screenshots/defence/tag claimed. Verify typecheck + `skills/list` + `skills/get` + `resources/read` + tenant isolation + live `/mcp`, then tag `step-10-done`.)
+(No deployment/screenshots/defence claimed. Verified locally: `npm run typecheck`, `npm test`, `npm run build`. Step-10 work committed locally and tagged `step-10-done`, not pushed; still needed for full submission: live `/mcp`, `claude.png` + `chatgpt.png`, recorded defence, pushed tag.)
+
+Test-harness follow-up (2026-12-05): fixed Vitest database URL transfer with `provide`/`inject`; PostgreSQL-backed suites now skip cleanly when local Postgres is absent. Final full Node suite: **3 files passed, 13 skipped; 26 tests passed, 116 skipped**. The focused Skills suite covers listing, per-company read/digest behavior, no-caller denial, and member update refusal. Live client support checks and the Step 10 defence remain pending deployment.

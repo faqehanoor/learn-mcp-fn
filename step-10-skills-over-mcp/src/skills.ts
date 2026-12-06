@@ -77,13 +77,13 @@ async function readPlaybook(router: TenantRouter, ctx: TenantContext): Promise<C
 }
 
 // ---------- one SkillSource: shared + per-company; per-company filtered to caller; private cache ----
-export async function registerSkills(server: McpServer, router: TenantRouter, ctxForRequest: () => TenantContext | null, authDb: D1Database): Promise<void> {
+export async function createSkillSource(router: TenantRouter, ctxForRequest: () => TenantContext | null): Promise<SkillSource> {
   // shared skill built once (no company data)
   const shared = await skillEntry("monthly-sales-review", { "SKILL.md": MONTHLY_SALES_REVIEW_MD });
   // `memorySkillFiles` available for storage-backed shared skills; we render per-company dynamically
   void memorySkillFiles;
 
-  const source: SkillSource = {
+  return {
     async list(_params, ctx) {
       const caller = callerFromCtx(ctx) ?? ctxForRequest();
       const skills: Skill[] = [shared];
@@ -91,7 +91,7 @@ export async function registerSkills(server: McpServer, router: TenantRouter, ct
         const pb = await readPlaybook(router, caller);
         skills.push(await skillEntry("company-playbook", { "SKILL.md": companyPlaybookMd(pb) }, { baseUri: "skill://" }));
       }
-      // NOTE: `cacheScope` per skill; per-company results are `private`, shared `public`. We set extension cacheHint private.
+      // SDK cacheHint is extension-wide, so all skills use private caching, including the company-free shared skill.
       return { skills };
     },
     async get(uri, ctx) {
@@ -116,6 +116,10 @@ export async function registerSkills(server: McpServer, router: TenantRouter, ct
       return undefined;
     },
   };
+}
+
+export async function registerSkills(server: McpServer, router: TenantRouter, ctxForRequest: () => TenantContext | null, authDb: D1Database): Promise<void> {
+  const source = await createSkillSource(router, ctxForRequest);
 
   // ONE extension per server; private cache; before connecting. Fallback: rest of server works if client lacks skills.
   const ext = new SkillsExtension({ source, cacheHint: CACHE_PRIVATE, strict: false });
