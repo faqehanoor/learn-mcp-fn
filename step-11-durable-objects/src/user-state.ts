@@ -10,8 +10,9 @@ export interface RateLimitResult { allowed: boolean; remaining: number; retryAft
 const DRAFT_KEY = "draft";
 const RATE_KEY = "rate-limit";
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
-export const RATE_WINDOW_MS = 60_000;
-export const RATE_MAX_WRITES = 20;
+// RATE_WINDOW_MS / RATE_MAX_WRITES live in ./rate-limit.js (pure module); re-exported for existing importers.
+export { RATE_WINDOW_MS, RATE_MAX_WRITES } from "./rate-limit.js";
+import { RATE_WINDOW_MS, RATE_MAX_WRITES } from "./rate-limit.js";
 
 interface RateState { windowStart: number; count: number; }
 
