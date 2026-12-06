@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createAuth, getBaseURL, type AuthEnv } from "./auth/auth.js";
 import { callerFrom, resolveCaller, toAuthInfo, type AccessTokenClaims, type Caller } from "./auth/caller.js";
+import { htmlResponse, newNonce, rawSignedOauthQuery, renderConsentPage, renderSelectCompanyPage, renderSignInPage } from "./auth/pages.js";
 import { registerListCompanyMembers } from "./tools/list-company-members.js";
 import { registerNoteResources } from "./notes-resource.js";
 import { registerSummarizeNotesPrompt } from "./summarize-notes.js";
@@ -55,13 +56,23 @@ const authDbForRequest = new WeakMap<Request, D1Database>();
 
 interface Step04Env extends AuthEnv { NOTES: KVNamespace; }
 
+// Read-only lookup of a registered OAuth client's display name from D1 (never trusts client-supplied name/scope/redirect).
+async function lookupClientName(env: Step04Env, clientId: string): Promise<string | null> {
+  if (!clientId) return null;
+  try {
+    const row = await env.AUTH_DB.prepare(`SELECT name FROM oauthClient WHERE clientId = ?`).bind(clientId).first<{ name: string | null }>();
+    return row?.name ?? null;
+  } catch { return null; }
+}
+
 export default {
   async fetch(request: Request, env: Step04Env, execCtx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    const auth = createAuth(env, request);
+    // Lazy: build Better Auth ONLY for /mcp + auth.handler branches (not frontend pages / 404 / unrelated routes).
     const baseURL = getBaseURL(env, request);
 
     if (url.pathname === ROUTE) {
+      const auth = createAuth(env, request);
       const protectedMcp = requireMcpAuth(auth, async (mcpRequest, claims) => {
         const caller = await resolveCaller(claims as AccessTokenClaims);
         if (!caller) return Response.json({ jsonrpc: "2.0", error: { code: -32003, message: "You are no longer a member. Reconnect and choose another company." }, id: null }, { status: 403 });
@@ -74,7 +85,24 @@ export default {
     }
 
     const p = url.pathname;
-    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/sign-in" || p === "/consent" || p === "/select-company") return auth.handler(request);
+
+    // Minimal OAuth frontend: serve HTML ONLY for these three GET routes.
+    // API/page requests are never mixed: /api/auth/* + /oauth2/* still go to Better Auth.
+    if (request.method === "GET" && (p === "/sign-in" || p === "/select-company" || p === "/consent")) {
+      const nonce = newNonce();
+      const oauthQuery = rawSignedOauthQuery(url); // verbatim signed query; provider verifies server-side
+      if (p === "/sign-in") return htmlResponse(renderSignInPage({ oauthQuery, nonce }), nonce);
+      if (p === "/select-company") return htmlResponse(renderSelectCompanyPage({ oauthQuery, nonce }), nonce);
+      // /consent: read validated context server-side; never trust client scope descriptions / redirect URLs.
+      const clientId = url.searchParams.get("client_id") ?? "";
+      const scopeParam = url.searchParams.get("scope") ?? "";
+      const scopes = scopeParam.split(" ").map((s) => s.trim()).filter((s) => s.length > 0);
+      const clientName = await lookupClientName(env, clientId);
+      return htmlResponse(renderConsentPage({ oauthQuery, nonce, clientId, clientName, scopes, hasScopeParam: url.searchParams.has("scope") }), nonce);
+    }
+
+    // Keep Better Auth API routes intact. Frontend page paths are NOT forwarded to auth.handler.
+    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/")) return createAuth(env, request).handler(request);
     return new Response("Not Found", { status: 404 });
   },
 };

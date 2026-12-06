@@ -1,6 +1,11 @@
 import { env } from "cloudflare:workers";
-import { readD1Migrations } from "@cloudflare/vitest-plugin";
-import { applyD1Migrations } from "cloudflare:test";
+import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 
-const migrations = await readD1Migrations("./migrations");
-await applyD1Migrations(env.AUTH_DB, migrations);
+// TEST_MIGRATIONS is read on Node in vitest.config.ts; applies ONLY to local workerd test D1.
+declare global {
+  namespace Cloudflare {
+    interface Env { TEST_MIGRATIONS: D1Migration[]; }
+  }
+}
+
+await applyD1Migrations(env.AUTH_DB, env.TEST_MIGRATIONS);
