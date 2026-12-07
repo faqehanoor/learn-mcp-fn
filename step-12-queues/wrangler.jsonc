@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-12-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "f5a56329-b858-496e-bae0-59eaa1bc78cb",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -19,14 +19,17 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "2f3244d8389349da928e17186809dab2"
                        }
                    ],
     "ai": { "binding": "AI" },
     // Step 12: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-    "migrations": [ { "tag": "step-12-v1", "new_classes": [ "UserState" ] } ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    "migrations": [ { "tag": "step-12-v1", "new_sqlite_classes": [ "UserState" ] } ],
+    // Avoid two copies of Zod in the workerd bundle (ZodLazy is not a constructor, code 10021);
+    // same fix as steps 4, 7, 10 and 11.
+    "alias": { "zod/v4": "zod" },
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "ed728024f63b432c99f2635a85890e40" } ],
     // The queue names are specified in the Step 12 README. Wrangler bindings do not create
     // these Cloudflare resources; create them separately before any deployment.
     "queues": {
