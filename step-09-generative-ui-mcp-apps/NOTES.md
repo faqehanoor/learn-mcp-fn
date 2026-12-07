@@ -2,7 +2,16 @@
 
 ## Live Server URL
 
-**Not deployed.** No live `/mcp` URL yet; no actual deployment version. Fill in after separate-approval `npm.cmd run deploy`. No fabricated deployment.
+**Deployed 2026-12-07:** `https://learn-mcp-step-09.faqehanoor022.workers.dev/mcp`
+
+Verified unauthenticated: `GET /mcp` → **401** with `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp"`; that metadata → **200**; `/api/auth/ok` → **200**. `/sign-in` → **404** (that page was added in step 07, not step 09). Authenticated tool calls from Claude/ChatGPT are **not yet verified**; no screenshots yet.
+
+Deployment record:
+- Worker `learn-mcp-step-09`; D1 `learn-mcp-step-09-auth` (`57c4d788-cbd5-4b54-a9b2-9cb00847c0a4`), auth migrations already applied remotely.
+- Hyperdrive `cc5c80280bbc49f1b96157e8724ff756`, caching **disabled**, connector role `stockroom_connector` (`bypassrls=false`).
+- Neon: project `cold-bonus-45797050`, branch **`step-09`** (`ep-crimson-truth-bd62n59c`), database `neondb`; migrations `0001`–`0008` applied, pgvector `0.8.7` present.
+- Secrets: `BETTER_AUTH_SECRET` (48 random chars), `BETTER_AUTH_URL`.
+- Build note: a stale `dist/` + `.wrangler/deploy/config.json` deploys placeholder ids. Delete both, run `npm.cmd run build`, confirm the new `dist/learn_mcp_step_09/wrangler.json` has no `REPLACE_WITH`, then `wrangler deploy`.
 
 Deploy order (only after approval): `npm.cmd run build` then `wrangler deploy`, or `npm.cmd run deploy` (= `npm run build && wrangler deploy`). Widgets require `npm.cmd run build:widgets`. No secrets in this file.
 

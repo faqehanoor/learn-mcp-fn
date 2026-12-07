@@ -19,7 +19,7 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "cc5c80280bbc49f1b96157e8724ff756"
                        }
                    ],
     "ai": { "binding": "AI" },
