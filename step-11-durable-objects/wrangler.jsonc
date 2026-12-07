@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-11-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "a9034136-8479-49aa-880a-f8f26d754c89",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -26,7 +26,7 @@
     // Step 11: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
     "migrations": [ { "tag": "step-11-v1", "new_classes": [ "UserState" ] } ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "14fc11312b3d4e0b96ca0ef1661bddbe" } ],
     "observability":  {
                           "enabled":  true
                       }
