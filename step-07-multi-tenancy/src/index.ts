@@ -15,6 +15,16 @@ import type { HyperdriveLike } from "./sales/db.js";
 import { handleAcceptInvitation, ACCEPT_INVITATION_PAGE } from "./auth/invitations.js";
 import { renderAcceptInvitationPage } from "./auth/invitation-page.js";
 import { renderSignInPage, SIGN_IN_PAGE } from "./auth/sign-in-page.js";
+import { htmlResponse, newNonce, rawSignedOauthQuery, renderConsentPage, renderSelectCompanyPage, renderSignUpPage } from "./auth/oauth-pages.js";
+
+// Read-only lookup of a registered OAuth client's display name from D1 (never trusts client-supplied names).
+async function lookupClientName(env: Step07Env, clientId: string): Promise<string | null> {
+  if (!clientId) return null;
+  try {
+    const row = await env.AUTH_DB.prepare(`SELECT name FROM oauthClient WHERE clientId = ?`).bind(clientId).first<{ name: string | null }>();
+    return row?.name ?? null;
+  } catch { return null; }
+}
 
 const SERVER_INFO = { name: "stockroom-inventory-step-07", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
@@ -109,7 +119,21 @@ export default {
       return new Response("Method Not Allowed", { status: 405, headers: { allow: "GET, POST" } });
     }
 
-    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/consent" || p === "/select-company") return auth.handler(request);
+    // Ported minimal OAuth frontend pages (step 05); /mcp untouched. Signed OAuth query passed back verbatim.
+    if (request.method === "GET" && (p === "/sign-up" || p === "/consent" || p === "/select-company")) {
+      const nonce = newNonce();
+      const oauthQuery = rawSignedOauthQuery(url);
+      if (p === "/sign-up") return htmlResponse(renderSignUpPage({ oauthQuery, nonce }), nonce);
+      if (p === "/select-company") return htmlResponse(renderSelectCompanyPage({ oauthQuery, nonce }), nonce);
+      // /consent: read validated context server-side; never trust client-supplied scope descriptions.
+      const clientId = url.searchParams.get("client_id") ?? "";
+      const scopeParam = url.searchParams.get("scope") ?? "";
+      const scopes = scopeParam.split(" ").map((s) => s.trim()).filter((s) => s.length > 0);
+      const clientName = await lookupClientName(env, clientId);
+      return htmlResponse(renderConsentPage({ oauthQuery, nonce, clientId, clientName, scopes, hasScopeParam: url.searchParams.has("scope") }), nonce);
+    }
+
+    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/consent" || p === "/select-company" || p === "/sign-up") return auth.handler(request);
     return new Response("Not Found", { status: 404 });
   },
 };
