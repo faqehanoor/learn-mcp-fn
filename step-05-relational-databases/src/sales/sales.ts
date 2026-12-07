@@ -85,6 +85,23 @@ export type Question = (typeof QUESTIONS)[number];
 
 export interface QuestionInput { question: Question; from?: string; to?: string; limit: number; }
 
+// Strict `YYYY-MM-DD` calendar-date validation for optional `from`/`to`.
+// Values are still passed to Postgres as bound `$2::date`/`$3::date`; SQL is unchanged; no tenant change.
+const YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
+function isValidCalendarDate(value: string): boolean {
+  if (!YYYY_MM_DD.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  // `new Date(0)` + `setUTCFullYear` avoids `Date.UTC` mapping years 0-99 onto 1900-1999.
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m - 1, d);
+  dt.setUTCHours(0, 0, 0, 0);
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+function assertValidDateParam(name: string, value: string | undefined): void {
+  if (value === undefined) return;
+  if (!isValidCalendarDate(value)) throw new Error(`${name} must be a valid calendar date in YYYY-MM-DD format`);
+}
+
 const inRange = "($2::date IS NULL OR o.ordered_at::date >= $2::date) AND ($3::date IS NULL OR o.ordered_at::date <= $3::date)";
 
 const SPECS: Record<Question, { about: string; sql: string }> = {
@@ -162,6 +179,8 @@ const SPECS: Record<Question, { about: string; sql: string }> = {
 
 export async function answerBusinessQuestion(db: Queryable, orgId: string, input: QuestionInput) {
   if (!QUESTIONS.includes(input.question)) throw new Error(`unknown question; choose one of ${QUESTIONS.join(",")}`);
+  assertValidDateParam("from", input.from);
+  assertValidDateParam("to", input.to);
   const spec = SPECS[input.question];
   const params = [orgId, input.from ?? null, input.to ?? null, input.limit];
   const res = await db.query(spec.sql, params);
@@ -222,7 +241,7 @@ export function registerSalesTools(server: McpServer, db: Queryable, caller: Sal
     description: `Read-only: one of ${QUESTIONS.length} fixed, parameterized, org-scoped questions. No arbitrary SQL. No org/user IDs accepted.`,
     inputSchema: z.object({
       question: z.enum(QUESTIONS),
-      from: z.string().optional(), to: z.string().optional(),
+      from: z.iso.date().optional(), to: z.iso.date().optional(),
       limit: z.number().int().positive().max(1000).optional().default(20),
     }).strict(),
     outputSchema: PASSTHROUGH, annotations: READ_ONLY,

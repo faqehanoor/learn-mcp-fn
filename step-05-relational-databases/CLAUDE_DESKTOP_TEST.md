@@ -33,7 +33,7 @@ Take a screenshot showing:
 - Schema description OR
 - A business question being answered
 
-Save as `claude.png` in the step-05-relational-databases folder.
+Save as `claude.png` in the step-05-relational-databases folder (checklist expects `claude.png` + `chatgpt.png`; **currently no `claude.png`, and the untracked `claude.jpeg` is not a substitute; nothing created in this cleanup; content/privacy not checked**).
 
 ## If It Fails
 

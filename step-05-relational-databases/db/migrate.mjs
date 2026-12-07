@@ -17,8 +17,9 @@ if (!databaseUrl) {
 
 const client = new Client({ connectionString: databaseUrl });
 // Required: attach an error listener so a dropped connection is logged, not an unhandled crash.
+// `redact()` strips connection strings / credentials; never log `err.query`, `err.parameters`, or `connectionString`.
 client.on("error", (err) => {
-  console.error("pg client error:", err.message);
+  console.error("pg client error:", redact(err?.message ?? String(err)));
 });
 
 function redact(s) {

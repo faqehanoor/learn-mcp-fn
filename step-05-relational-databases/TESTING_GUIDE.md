@@ -1,18 +1,18 @@
 # Testing Step 05 MCP Server
 
-## Server Status: ✅ DEPLOYED
-URL: https://learn-mcp-step-05.faqehanoor022.workers.dev/mcp
+## Server Status: UNVERIFIED in this cleanup (not contacted; not claiming deployment)
+URL (recorded claim, not independently verified): https://learn-mcp-step-05.faqehanoor022.workers.dev/mcp
 
-## Quick Verification
+## Quick Verification (instructions; NOT executed here; not runtime evidence)
 
-### 1. MCP Endpoint (Protected) ✅
+### 1. MCP Endpoint (Protected)
 ```bash
 curl -X POST "https://learn-mcp-step-05.faqehanoor022.workers.dev/mcp" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"ping","id":1}'
 ```
-**Expected:** `{"jsonrpc":"2.0","error":{"code":-32000,"message":"missing authorization header"},"id":null}`
-**Status:** ✅ Working - endpoint is protected as expected
+**Expected (from source `@better-auth/mcp` + `test/auth.test.ts`, not a captured live response):** unauthenticated `/mcp` → `401` + `WWW-Authenticate`, body `missing authorization header`; non-member → `403 -32003`.
+**Status:** not executed; live MCP not verified in this cleanup.
 
 ---
 
@@ -81,9 +81,9 @@ The auth endpoints returning 404 suggests Better Auth might need additional conf
 3. Add explicit OAuth provider configuration
 4. Check database migrations were applied
 
-**Current secrets set:**
-- ✅ BETTER_AUTH_SECRET
-- ✅ BETTER_AUTH_URL  
-- ✅ DATABASE_URL
+**Secret names (names only; values never printed; presence on local `.dev.vars`/Wrangler secrets NOT re-verified in this cleanup):**
+- BETTER_AUTH_SECRET
+- BETTER_AUTH_URL
+- DATABASE_URL
 
-**Next debugging step:** Try connecting from Claude Desktop and see the actual error message.
+**Next debugging step:** Try connecting from Claude Desktop and see the actual error message. (Not executed here; live MCP not verified.)

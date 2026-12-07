@@ -1,187 +1,74 @@
 # Step 05 Completion Checklist
 
-## ✅ Already Done
-- [x] Source code for sales tools
-- [x] Database migrations (0001-0005)
-- [x] NOTES.md with normalization walkthrough and ER diagram
-- [x] Reflection section in NOTES.md
-- [x] .dev.vars template created
-- [x] wrangler.jsonc cleaned up (KV removed)
+**STATUS: NOT COMPLETE.** Source-level checks and recorded local evidence are listed; many acceptance items are UNVERIFIED or PENDING. **No `step-05-done`. No live Neon / Cloudflare / live MCP / Workers-runtime evidence added in this cleanup. No claim Step 05 is complete. No secret values in this file.** This checklist does not run migrations, provision resources, change secrets, deploy, or contact Neon/Cloudflare.
 
 ---
 
-## 📋 What You Must Do Now
+## What is actually verified (source-level + recorded local evidence)
 
-### 1️⃣ Create Cloudflare D1 Database
-
-```bash
-cd C:/Users/pc/Desktop/learn-mcp/learn-mcp-fn/step-05-relational-databases
-
-# Create the database
-npx wrangler d1 create learn-mcp-step-05-auth
-```
-
-**Copy the `database_id` from the output**, then edit `wrangler.jsonc` and replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` with the actual ID.
-
-### 2️⃣ Apply D1 Migrations
-
-```bash
-# Apply locally first
-npx wrangler d1 migrations apply learn-mcp-step-05-auth --local
-
-# Then apply to remote
-npx wrangler d1 migrations apply learn-mcp-step-05-auth --remote
-```
-
-### 3️⃣ Set Up Neon Database
-
-**In Neon Console** (https://console.neon.tech):
-1. Go to your Neon project
-2. Create a new branch named `step-05` (from main or from step-04's branch)
-3. Copy the connection string (format: `postgres://username:password@host/database?sslmode=require`)
-
-### 4️⃣ Apply Neon Migrations
-
-```bash
-# Edit db/migrate.mjs if needed to point to your Neon connection string
-# Or set DATABASE_URL environment variable temporarily
-DATABASE_URL="your-neon-connection-string" node db/migrate.mjs
-```
-
-This will run migrations 0001-0005 on your Neon database.
-
-### 5️⃣ Update .dev.vars File
-
-Edit `.dev.vars` and fill in:
-- `BETTER_AUTH_SECRET`: Use `lP/KUjci/ML8LpaWrB6k6msrMvmF+dDP/X5IaBg06Ww=` (already generated)
-- `DATABASE_URL`: Your Neon connection string from step 3
-
-### 6️⃣ Set Wrangler Secrets (for Production)
-
-```bash
-# Generate a production secret (different from dev)
-openssl rand -base64 32
-
-# Set the secrets
-npx wrangler secret put BETTER_AUTH_SECRET
-# Paste the generated secret when prompted
-
-npx wrangler secret put DATABASE_URL
-# Paste your Neon connection string when prompted
-```
-
-### 7️⃣ Test Locally
-
-```bash
-npm install
-npm run typecheck
-npm test
-npm run dev
-```
-
-Visit http://127.0.0.1:8787/mcp in your browser to verify it's running.
-
-### 8️⃣ Deploy to Cloudflare
-
-```bash
-npm run deploy
-```
-
-After deployment, you'll get a URL like:
-`https://learn-mcp-step-05.YOUR_SUBDOMAIN.workers.dev`
-
-**Copy this URL!** You'll need it for NOTES.md and screenshots.
-
-### 9️⃣ Update NOTES.md with Live URL
-
-Edit `NOTES.md` and replace `REPLACE_WITH_YOUR_DEPLOYED_URL` with your actual deployment URL (append `/mcp` to it).
-
-Also replace `REPLACE_WITH_DATE` with today's date.
-
-### 🔟 Test in Claude Desktop
-
-1. Open Claude Desktop
-2. Go to Settings → Developer → Edit Config
-3. Add your server:
-
-```json
-{
-  "mcpServers": {
-    "stockroom-step-05": {
-      "url": "https://learn-mcp-step-05.YOUR_SUBDOMAIN.workers.dev/mcp",
-      "transport": {
-        "type": "streamable-http"
-      }
-    }
-  }
-}
-```
-
-4. Restart Claude Desktop
-5. Test these prompts:
-   - "Explain the database schema for my sales data"
-   - "What were the top 5 products by revenue?"
-   - "Show me monthly revenue"
-
-**Take a screenshot** showing the schema explanation or business question answer. Save as `claude.png`.
-
-### 1️⃣1️⃣ Test in ChatGPT
-
-1. Go to ChatGPT settings
-2. Add custom MCP server with your URL
-3. Test the same prompts
-4. **Take a screenshot**, save as `chatgpt.png`
-
-### 1️⃣2️⃣ Commit and Tag
-
-In GitHub Desktop:
-1. Review all changes
-2. Commit with message: `step-05: complete relational databases and normalization`
-3. Click **History** tab
-4. Right-click the commit → **Create Tag...**
-5. Tag name: `step-05-done`
-6. Click **Create Tag**
-7. Click **Push origin** (this pushes both commit and tag)
-
-### 1️⃣3️⃣ Submit
-
-Go to https://forms.gle/u1m8F7UjDJxk3J9M6 and submit:
-- Your fork URL
-- Last completed step: 05
-- Live server URL: `https://learn-mcp-step-05.YOUR_SUBDOMAIN.workers.dev/mcp`
+- [x] Source code inspection of `src/`, `src/sales/`, `src/auth/`, `src/tenant/`, `src/tools/`, `db/`, `migrations/`, `test/`.
+- [x] **Five** Neon migrations `db/migrations/0001..0005`, zero-padded, applied once in sorted order, `BEGIN/COMMIT/ROLLBACK`, `schema_migrations`; recorded `evidence/migrations.log`, `evidence/schema-verify.log`. Not re-run; actual Neon not contacted.
+- [x] Migration runner `db/migrate.mjs` (`npm run db:migrate`): `DATABASE_URL` env-only, required, never printed; no hardcoded creds; `pg.Client`; `client.on("error")` + `redact()`; `redact()` on `migration failed`; never logs `err.query`/`err.parameters`/`connectionString`; `schema_migrations`; sorted `*.sql`; bound `$1`; per-file transaction; `client.end`. **Not run in this cleanup.**
+- [x] Read-only, parameterized, tenant-scoped tools `describe_schema`, `answer_business_question`, `compare_designs`; fixed SQL; no model SQL; `.strict()`; no org/user IDs; `org_id` from verified caller; `WHERE org_id=$1`; `withCompanyDb` `BEGIN READ ONLY` + `ROLLBACK`; `readOnlyHint`. `list_company_members` retained (admin re-check; org-bound). **No DB-level RLS in step-5 migrations; no read-only DB role enforced; step-6.**
+- [x] `answer_business_question` `from`/`to` strict valid calendar dates `YYYY-MM-DD` (optional; `z.iso.date()` + runtime check); still bound `$2::date`/`$3::date`; SQL unchanged; tenant unchanged. Focused tests `test/sales-dates.node.test.ts`.
+- [x] `compare_designs` actual behavior documented: `customer_details` only; org-scoped `LIMIT 25`; `staging.flat_sales` vs `customers`. Not "same question against both".
+- [x] `staging.flat_sales` created empty by `0001`; `0005` seeds two `org-demo` rows; no `A;B`; no year; no anomaly data committed. `staging.flat_sales` no unique constraint; `ON CONFLICT DO NOTHING` in `0005` has no matching conflict target and cannot prevent duplicates; protected only by `schema_migrations`. No uniqueness invented; migration history not changed.
+- [x] `order_items_1nf` created empty by `0002`; not populated; not used; not exposed.
+- [x] No hardcoded credentials in tracked Step 05 files (scanned; values not displayed). `.dev.vars` untracked + gitignored; `.dev.vars.example` placeholders; `.gitignore` `.dev.vars`, `.dev.vars.*`, `!.dev.vars.example`, `dist/`, `.wrangler/`, `node_modules/`, `*.log`. `.dev.vars` not read for values; not modified; no secret rotated. **`vite build` no longer copies `.dev.vars` into `dist/`** (`vite.config.ts` `block-dev-vars-copy`); source `.dev.vars` untouched. Verified `dist/learn_mcp_step_05/` has no `.dev.vars`/`.dev.vars.*` after `npm run build`.
+- [x] `wrangler.jsonc` inspected; no provisioning. Worker `learn-mcp-step-05`; `main src/index.ts`; `compatibility_date 2026-11-29`; `$schema`; D1 `AUTH_DB` `learn-mcp-step-05-auth` `database_id 80b5a077-166a-4c91-84b4-8702ba09acf0` `migrations_dir migrations`; **no `preview_database_id`; no KV; no Hyperdrive; no `account_id`; no `vars`; no `route`.** `observability.enabled`. **Actual Cloudflare provisioning not verified.**
+- [x] Git inspected read-only. No tracked diff in Step 05; no staged diff; only untracked `claude.jpeg`, `chatgpt1.jpeg`. No `step-05-done`. **No commit/push/tag/reset.**
+- [x] Recorded local evidence reviewed. `evidence/local-final-typecheck.log` (typecheck), `evidence/local-final-node-tests.log` (`test:node` 48/48, recorded), `evidence/node-tests-phase3.log`, `evidence/node-tests-phase2.log`, `evidence/local-final-build.log`, `evidence/vite-build-phase*.log`, `evidence/typecheck-phase*.log` (older), `evidence/migrations.log`, `evidence/schema-verify.log`, `evidence/removed-step04-kv-notes/*`. **`evidence/*.log` gitignored + untracked; only `evidence/removed-step04-kv-notes/*` tracked.** Recorded evidence not re-verified runtime. `typecheck-phase*`/`vite-build-phase*` older superseded.
+- [x] `npm run typecheck`, `npm run test:node`, `npm run build` re-run locally in this cleanup (no `npm test`, no DB, no `DATABASE_URL`, no provisioning, no `wrangler` beyond `wrangler types`, no `vite build` provisioning); actual results in change report. **Not claiming Step 05 complete.**
+- [x] `NOTES.md`, `TESTING_GUIDE.md`, `CLAUDE_DESKTOP_TEST.md`, `COMPLETION_CHECKLIST.md` corrected to match implementation + evidence.
 
 ---
 
-## 🔍 Final Checklist (from README)
+## `wrangler.jsonc` + secrets (inspect only; never print values; no `wrangler` run here)
 
-Before submitting, verify:
-
-- [ ] Fork is synced with bootcamp repo
-- [ ] All code in `step-05-relational-databases/` and pushed
-- [ ] No secrets committed (only `.dev.vars.example`)
-- [ ] Server deployed and `/mcp` URL works
-- [ ] Migrations run cleanly on fresh Neon branch
-- [ ] NOTES.md has 1NF, 2NF, 3NF walkthrough and ER diagram ✅
-- [ ] Works in Claude Desktop/claude.ai
-- [ ] Works in ChatGPT
-- [ ] Screenshots committed: `claude.png` and `chatgpt.png`
-- [ ] NOTES.md starts with live `/mcp` URL ✅
-- [ ] Reflection in NOTES.md ✅
-- [ ] Tagged `step-05-done` and pushed
-- [ ] Submitted via form
+- Worker `learn-mcp-step-05`; D1 `AUTH_DB` `learn-mcp-step-05-auth` `80b5a077-166a-4c91-84b4-8702ba09acf0`; `migrations_dir migrations`.
+- `DATABASE_URL` secret (server-side; never in `wrangler.jsonc`, never logged, never a tool input; never printed). `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, optional `BETTER_AUTH_TRUSTED_ORIGINS`. `DATABASE_URL`/`BETTER_AUTH_*` via `.dev.vars` local / `wrangler secret` deployed. **Secret presence on Cloudflare/Neon NOT re-verified.**
+- `BETTER_AUTH_SECRET`: `<SET_LOCALLY_DO_NOT_COMMIT>`
+- `DATABASE_URL`: `<SET_LOCALLY_DO_NOT_COMMIT>`
+- `BETTER_AUTH_URL`: `<SET_LOCALLY_DO_NOT_COMMIT>`
+- `BETTER_AUTH_TRUSTED_ORIGINS`: `<SET_LOCALLY_DO_NOT_COMMIT>` (optional)
+- **No secret value in any tracked file.** Previously hardcoded `BETTER_AUTH_SECRET` removed. `.dev.vars` not modified; no rotation.
 
 ---
 
-## 🆘 Troubleshooting
+## UNVERIFIED / PENDING (not done; not run in this cleanup; no invented evidence)
 
-**"Database migrations fail"**: Make sure you created the step-05 Neon branch first.
+- [ ] Neon **branch identity** cannot be established safely; `step-05` claim not verified; configured `DATABASE_URL` host/branch not printed. **BLOCKED.**
+- [ ] Migrations applied + replayable on a **fresh Neon branch**; `schema_migrations` on actual Neon; DB role/`sslmode`/read-only at DB; no cross-tenant rows. Not run (migrations forbidden). Recorded `evidence/migrations.log`/`schema-verify.log` not independently re-verified. **Not claiming `step-05`.**
+- [ ] `npm run db:migrate` (Neon) + `wrangler d1 migrations apply learn-mcp-step-05-auth --local/--remote` not run. D1 remote not verified.
+- [ ] **`npm test` (Workers runtime `vitest run` + `@cloudflare/vitest-plugin`, in-memory D1; no `DATABASE_URL` in miniflare)** not run; no passing evidence. `test/auth.test.ts` + `test/cimd.test.ts` + Workers tests unproven. **Not run.**
+- [ ] Workers-runtime / live Neon / **live MCP verification** not performed. `/mcp` `https://learn-mcp-step-05.faqehanoor022.workers.dev/mcp`, OAuth/CIMD live, read-only results org-scoped, `401/403`, not contacted. **BLOCKED.**
+- [ ] Cloudflare account, `wrangler secret put BETTER_AUTH_SECRET/DATABASE_URL/BETTER_AUTH_URL`, deployed `learn-mcp-step-05`, D1 provisioning, `wrangler deploy`, `wrangler d1 create`. **Not run; not verified.**
+- [ ] Screenshots **`claude.png` + `chatgpt.png`** not present. Currently untracked `claude.jpeg` + `chatgpt1.jpeg`. Not a substitute; not created; content/privacy not checked; not committed.
+- [ ] **`step-05-done` tag + submission.** Not created; not pushed.
+- [ ] Fork synced; only Step 05 changed. (Separate repo state; not part of this cleanup.)
 
-**"Worker fails to deploy"**: Check that you replaced the D1 database_id in wrangler.jsonc.
+---
 
-**"Unauthorized in Claude/ChatGPT"**: You need to authenticate. Step 05 uses Better Auth, so you'll need OAuth configured. If you haven't set up OAuth providers, check step-04-auth setup.
+## Original manual instructions (NOT performed; do not run for this audit; no provisioning)
 
-**"Can't find my data"**: The seed data is scoped to a demo company. You need to either:
-- Use the demo company's credentials
-- Run the seed script for your own company (see migration 0005)
+1. **D1**: create `learn-mcp-step-05-auth` and apply `migrations/0001_better_auth.sql` + `0002_rate_limit.sql` (`wrangler d1 migrations apply ... --local/--remote`). `database_id` in `wrangler.jsonc` currently `80b5a077-...`; **no `REPLACE_WITH_YOUR_D1_DATABASE_ID` placeholder; not verified on Cloudflare.**
+2. **Neon**: create branch `step-05`, `DATABASE_URL` connection string as `<SET_LOCALLY_DO_NOT_COMMIT>`; `DATABASE_URL=... node db/migrate.mjs`. **Not run.**
+3. **`.dev.vars`**: `BETTER_AUTH_SECRET` `<SET_LOCALLY_DO_NOT_COMMIT>`, `BETTER_AUTH_URL`, `DATABASE_URL` `<SET_LOCALLY_DO_NOT_COMMIT>`. Never commit; `.dev.vars` not modified. `vitest.config.ts` uses a **test-only** `BETTER_AUTH_SECRET` (not a real secret; not printed here).
+4. **Secrets**: `wrangler secret put BETTER_AUTH_SECRET`, `wrangler secret put DATABASE_URL`, `wrangler secret put BETTER_AUTH_URL`. **Not run.**
+5. **Local checks**: `npm install`, `npm run typecheck`, `npm test`, `npm run dev`. **`npm test` not run in this cleanup.** `npm run test:node` safe + `npm run typecheck` + `npm run build` run.
+6. **Deploy**: `wrangler deploy`. **Not run.** `/mcp` URL after deploy; not verified.
+7. **Clients**: Claude Desktop + ChatGPT streamable-http; screenshots `claude.png` + `chatgpt.png`. **Not verified.**
+8. **Git**: review diff; commit; tag `step-05-done`; push. **Not done.**
 
-**"TypeError: Cannot read property 'query'"**: DATABASE_URL secret not set. Run `npx wrangler secret put DATABASE_URL`.
+---
+
+## Known documentation corrections applied (see change report)
+
+- Removed hardcoded `BETTER_AUTH_SECRET`; placeholder `<SET_LOCALLY_DO_NOT_COMMIT>`.
+- Removed stale `REPLACE_WITH_YOUR_D1_DATABASE_ID`; `REPLACE_WITH_YOUR_DEPLOYED_URL`; `REPLACE_WITH_DATE`.
+- Removed contradictory `wrangler d1 create`/`apply --remote`/`wrangler secret put`/`wrangler deploy` as "already done"; marked pending/not-run.
+- Corrected `flat_sales` / `order_items_1nf` populated/anomaly claims; `compare_designs` actual comparison; `ON CONFLICT DO NOTHING` issue; evidence tracked vs ignored; screenshot filenames (`claude.png`/`chatgpt.png` vs `claude.jpeg`/`chatgpt1.jpeg`); `npm test` not evidence; Neon/CF/live-MCP not verified; **not complete.**
+
+## Step-04 KV remnants
+
+Step-04 KV notes removed from Step 05 (`NOTES` KV binding removed; `AUTH_DB` retained). `evidence/removed-step04-kv-notes/*` are copies inside Step 05. **No Step 04 modified.** Vestigial `tenantNote*` helpers in `src/tenant/tenant.ts` unused by sales.
