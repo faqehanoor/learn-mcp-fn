@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-10-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "f16b5bf1-f72a-4def-807e-3bf9b4265a67",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -23,7 +23,7 @@
                        }
                    ],
     "ai": { "binding": "AI" },
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "2de8939ef78f43a6b4912d686d5f1127" } ],
     "observability":  {
                           "enabled":  true
                       }
