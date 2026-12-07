@@ -12,9 +12,9 @@ function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/** Render the sign-in page. `callbackURL` (relative path) is the only value injected; it is escaped. */
-export function renderSignInPage(callbackURL: string | null): string {
-  const cb = callbackURL ? esc(callbackURL) : "";
+/** Render the sign-in page. `oauthQuery` is a raw signed OAuth query ("" if none); escaped. */
+export function renderSignInPage(oauthQuery: string | null): string {
+  const hiddenOauthQuery = oauthQuery ? `<input type="hidden" id="oauth_query" name="oauth_query" value="${esc(oauthQuery)}">` : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -37,6 +37,7 @@ acceptance and company features. No company or user can be chosen here.</p>
 <form id="signin">
   <label>Email <input id="email" type="email" required autocomplete="email"></label>
   <label>Password <input id="password" type="password" required autocomplete="current-password" minlength="12"></label>
+  ${hiddenOauthQuery}
   <button type="submit">Sign in</button>
 </form>
 <button id="resend" type="button" hidden>Email me a verification link</button>
@@ -45,25 +46,37 @@ acceptance and company features. No company or user can be chosen here.</p>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
-  var callback = params.get("callbackURL") || ${cb ? `"${cb}"` : `"${SIGN_IN_PAGE}"`};
+  var callback = params.get("callbackURL") || "${SIGN_IN_PAGE}";
   var stateEl = document.getElementById("state");
   var resend = document.getElementById("resend");
   var emailEl = document.getElementById("email");
   function show(kind, text){ stateEl.hidden=false; stateEl.className="msg "+kind; stateEl.textContent=text; }
-  // open-redirect guard: only same-origin relative paths
+  // open-redirect guard for plain in-app returns
   function safeCallback(c){ return (typeof c==="string" && c.charAt(0)==="/" && c.charAt(1)!=="/") ? c : "${SIGN_IN_PAGE}"; }
   callback = safeCallback(callback);
+  // OAuth/provider continuation targets can be same-origin relative OR https connector callbacks.
+  function safeAssign(url){ if(typeof url!=="string")return; var t=url.trim(); if(!t||/[\\x00-\\x1f]/.test(t))return; var target; try{target=new URL(t,window.location.origin);}catch(_){return;} if(target.protocol!=="https:"&&target.protocol!=="http:")return; window.location.assign(target.toString()); }
+  function continuation(data){ return data && typeof data.url==="string" ? data.url : null; }
+  var oauthHidden = document.getElementById("oauth_query");
+  var oauthQuery = oauthHidden ? oauthHidden.value : "";
 
   document.getElementById("signin").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var email = emailEl.value; var password = document.getElementById("password").value;
+    var body = { email: email, password: password };
+    if (oauthQuery) body.oauth_query = oauthQuery; else body.callbackURL = callback;
     fetch("/api/auth/sign-in/email", { method:"POST", credentials:"same-origin", headers:{"content-type":"application/json"},
-      body: JSON.stringify({ email: email, password: password, callbackURL: callback }) })
+      body: JSON.stringify(body) })
       .then(function (r){ return r.json().then(function(b){ return {status:r.status, body:b}; }); })
       .then(function (res){
         if (res.status >= 200 && res.status < 300 && res.body && res.body.user) {
           var verified = !!res.body.user.emailVerified;
-          if (verified) { show("ok","Signed in. Returning…"); window.location.assign(safeCallback(callback)); }
+          if (verified) {
+            var url = continuation(res.body);
+            if (url) { show("ok","Signed in. Returning..."); safeAssign(url); return; }
+            if (oauthQuery) { show("err","Signed in, but no OAuth continuation was returned. Retry the connector."); return; }
+            show("ok","Signed in. Returning..."); window.location.assign(safeCallback(callback));
+          }
           else { show("err","Signed in, but your email is NOT verified. Request a verification link."); resend.hidden=false; }
         } else if (res.body && (res.body.code==="EMAIL_NOT_VERIFIED")) {
           show("err","Email not verified. Request a verification link, then return."); resend.hidden=false;
@@ -87,3 +100,4 @@ acceptance and company features. No company or user can be chosen here.</p>
 </body>
 </html>`;
 }
+

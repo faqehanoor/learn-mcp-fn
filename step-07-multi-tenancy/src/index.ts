@@ -96,8 +96,7 @@ export default {
     // Step 07 browser sign-in page (self-contained HTML). Reuses Better Auth `/api/auth/sign-in/email`. Does not
     // weaken auth; unverified users are blocked from protected company functionality. No secret rendered.
     if (p === SIGN_IN_PAGE && request.method === "GET") {
-      const callback = url.searchParams.get("callbackURL");
-      return new Response(renderSignInPage(callback), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      return new Response(renderSignInPage(rawSignedOauthQuery(url)), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
 
     // Step 07 browser invitation acceptance. A SIGNED-IN page; NOT the connector OAuth token. The only caller input
