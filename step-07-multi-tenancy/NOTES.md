@@ -1,7 +1,18 @@
 # Step 07 Notes
 
 ## Status
-Step 07 local implementation complete; **not deployed**. No secrets. **Committed and tagged `step-07-done` locally (not pushed; no PR; not submitted).** No live /mcp; no screenshots. Deployment checks: `wrangler deploy --dry-run` and `wrangler check startup` **pass** (no `ZodLazy`; `wrangler.jsonc` has `alias.zod/v4=zod` and `vite.config.ts` has `resolve.alias["zod/v4"]="zod"`, same fix as step 4); a real `wrangler deploy` was **not** run because step-07's Hyperdrive id, `SETTINGS_KV` id, a reachable Neon `step-07` branch + owner connection for migration `0007`, a remote-applied `learn-mcp-step-07-auth` D1, and `BETTER_AUTH_SECRET` are not available in this environment. See `DEPLOYMENT.md`.
+Step 07 **deployed** to Cloudflare Workers on 2026-12-07. Live endpoint: **https://learn-mcp-step-07.faqehanoor022.workers.dev/mcp**. Verified unauthenticated: `GET /mcp` and `POST /mcp` both return **401** with `WWW-Authenticate: Bearer resource_metadata="https://learn-mcp-step-07.faqehanoor022.workers.dev/.well-known/oauth-protected-resource/mcp"`; that metadata returns **200**, `/sign-in` returns **200**, `/api/auth/ok` returns **200**. Authenticated tool calls from Claude/ChatGPT are **not yet verified** and there are **no screenshots yet**. The earlier `ZodLazy is not a constructor` deploy blocker is resolved by the `alias.zod/v4=zod` fix (same as step 4); a real `wrangler deploy` succeeds. See `DEPLOYMENT.md`.
+
+## Deployment record (2026-12-07)
+
+- **Worker:** `learn-mcp-step-07` → `https://learn-mcp-step-07.faqehanoor022.workers.dev`
+- **D1:** `learn-mcp-step-07-auth` (`4f74f9cc-7620-44ca-9113-12f162b8e81f`); auth migrations already applied remotely (Better Auth tables present).
+- **Hyperdrive:** `e61c0433266f44e780b4e57c2ae6808b`, query caching **disabled**, connecting as `stockroom_connector` (verified `rolbypassrls=false`).
+- **KV:** `SETTINGS_KV` = `6076f25f736b4234b9a37b2471976ef4`.
+- **Neon:** project `purple-scene-06698963` (`Step 07`), branch `production`, database `neondb`; migrations `0001`–`0007` applied (7 files, `schema_migrations` tracked).
+- **Secrets:** `BETTER_AUTH_SECRET` (48 random chars, generated locally), `BETTER_AUTH_URL`.
+- **No test user was created.** An authenticated tool call is therefore unverified; production email verification is not configured (`DEPLOYMENT.md` §6), so a sign-up would remain unverified.
+- **Operator note:** deploy must use `wrangler deploy --config wrangler.jsonc` after deleting a stale `.wrangler/deploy/config.json`; otherwise Wrangler redirects to an old `dist/learn_mcp_step_07/wrangler.json` that still has `REPLACE_WITH_…` placeholders.
 
 ## What was built (official requirements)
 - TENANCY.md decision record; tenant module {orgId,userId,role,tier} per request; membership+role re-checked every request; tenantKey,tenantObjectName,TenantEnvelope; no org/user input.

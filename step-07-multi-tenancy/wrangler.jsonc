@@ -19,7 +19,7 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "e61c0433266f44e780b4e57c2ae6808b"
                        }
                    ],
     "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "6076f25f736b4234b9a37b2471976ef4" } ],
