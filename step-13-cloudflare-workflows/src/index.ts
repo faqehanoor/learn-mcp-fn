@@ -24,6 +24,7 @@ const SERVER_INFO = { name: "stockroom-inventory-step-13", version: "0.0.0" } as
 const ROUTE = "/mcp";
 
 export { UserState } from "./user-state.js";
+export { GenerateSalesReport } from "./workflows/generate-sales-report.js";
 
 interface Step13Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; }
 
