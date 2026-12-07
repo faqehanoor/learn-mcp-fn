@@ -2,8 +2,16 @@
 
 ## Live Server URL
 
-**Not deployed.** No live `/mcp` URL (no Cloudflare deploy; not verified). Fill in after `npm run build && wrangler deploy`.
-Widgets require `npm run build:widgets`. No fabricated deployment. **Milestone (step 10): project-defence video link (not recorded; not fabricated).**
+**Deployed 2026-12-07:** `https://learn-mcp-step-10.faqehanoor022.workers.dev/mcp`
+
+Verified unauthenticated: `GET /mcp` and `POST /mcp` → **401** with an OAuth `WWW-Authenticate` challenge; `/.well-known/oauth-protected-resource/mcp` → **200**; `/api/auth/ok` → **200**. Authenticated tool/skill calls from Claude/ChatGPT are **not yet verified**; no screenshots yet. **Milestone (step 10): project-defence video link (not recorded; not fabricated).**
+
+Deployment record:
+- Worker `learn-mcp-step-10`; D1 `learn-mcp-step-10-auth` (`f16b5bf1-f72a-4def-807e-3bf9b4265a67`); auth migrations `0001`–`0002` applied remotely during this deploy.
+- Hyperdrive `33135cc6bbd1410c94dedbc98c5ea38b`, caching **disabled**, connector role `stockroom_connector` (`bypassrls=false`).
+- Neon: project `damp-mode-01933772` (`Step 10`), branch **`step-10`** (`ep-gentle-pine-bdb10kuc`), database `neondb`; migrations `0001`–`0009` applied, pgvector `0.8.7` present.
+- Secrets: `BETTER_AUTH_SECRET` (48 random chars), `BETTER_AUTH_URL`.
+- Fix applied during deploy: added `"alias": { "zod/v4": "zod" }` to `wrangler.jsonc`; without it the real deploy failed pre-upload with `ZodLazy is not a constructor` (code 10021), same as steps 4 and 7.
 
 ## What I built
 Skills over MCP extension (`SkillsExtension`, `SkillSource`, `@modelcontextprotocol/server/ext/skills`, `SKILLS_LIST_METHOD`/`SKILLS_GET_METHOD`):

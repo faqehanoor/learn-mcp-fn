@@ -19,11 +19,14 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "33135cc6bbd1410c94dedbc98c5ea38b"
                        }
                    ],
     "ai": { "binding": "AI" },
     "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "2de8939ef78f43a6b4912d686d5f1127" } ],
+    // Avoid two copies of Zod in the workerd bundle (ZodLazy is not a constructor, code 10021);
+    // same fix as steps 4 and 7.
+    "alias": { "zod/v4": "zod" },
     "observability":  {
                           "enabled":  true
                       }
