@@ -12,14 +12,14 @@ import { registerSalesTools } from "./sales/sales.js";
 import { registerCompanyTools } from "./tools/company.js";
 import { registerVectorTools } from "./sales/pgvector.js";
 import { getCurrentMember, isAdminRole } from "./tenant/tenant.js";
-import type { AiLike } from "./sales/embed.js";
+import { embed, isTestEmbedder, type AiLike } from "./sales/embed.js";
 import { createTenantRouter, type RouterEnv } from "./tenant/router.js";
 import type { HyperdriveLike } from "./sales/db.js";
 
 const SERVER_INFO = { name: "stockroom-inventory-step-08", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
 
-interface Step08Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; }
+interface Step08Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; EMBEDDER?: string; SIMILARITY_THRESHOLD?: string; }
 
 function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step08Env): McpServer {
   const caller: Caller = callerFrom(authInfo);
@@ -36,8 +36,17 @@ function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step08Env):
 
   // Step 07 company tools (tenant-scoped; admin re-checked; KV cache tenant-scoped; reconnect to switch company)
   registerCompanyTools(server, env.AUTH_DB, env.SETTINGS_KV, router, tenant);
-  // Step 08 pgvector
-  registerVectorTools(server, router, tenant, env.AI, async (c) => { const m = await getCurrentMember(env.AUTH_DB, c); return isAdminRole(m.role); });
+  // Step 08 pgvector. EMBEDDER=test selects the deterministic offline embedder (tests/CI); otherwise the real
+  // Workers AI binding is required and embed() fails loudly rather than silently returning non-semantic vectors.
+  registerVectorTools(
+    server,
+    router,
+    tenant,
+    (text) => embed(env.AI, text, { test: isTestEmbedder({ EMBEDDER: env.EMBEDDER }) }),
+    async (c) => { const m = await getCurrentMember(env.AUTH_DB, c); return isAdminRole(m.role); },
+    // Operator-tunable abstention threshold; empty -> SIMILARITY_THRESHOLD default. Measured ~0.45 for real bge-m3; 0.3 for EMBEDDER=test.
+    (() => { const t = env.SIMILARITY_THRESHOLD?.trim(); if (!t) return undefined; const n = Number(t); return Number.isFinite(n) ? { threshold: n } : undefined; })(),
+  );
   return server;
 }
 

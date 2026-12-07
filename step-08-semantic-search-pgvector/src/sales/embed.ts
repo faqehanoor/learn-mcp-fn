@@ -30,14 +30,22 @@ export function testEmbed(text: string): number[] {
   return v.map((x) => x / norm);
 }
 
-/** Embed one text. Returns exactly EMBEDDING_DIMS finite numbers; throws otherwise. */
+/**
+ * Embed one text. Returns exactly EMBEDDING_DIMS finite numbers; throws otherwise.
+ *
+ * The offline test embedder is opt-in (`opts.test` / `EMBEDDER=test`). If neither the real `AI`
+ * binding nor the test flag is available we FAIL LOUDLY instead of silently returning a
+ * non-semantic vector, which would look like a working search but return meaningless results.
+ */
 export async function embed(ai: AiLike | undefined, text: string, opts?: { test?: boolean }): Promise<number[]> {
   let vec: number[] | undefined;
-  if (opts?.test || !ai) {
+  if (opts?.test) {
     vec = testEmbed(text);
-  } else {
+  } else if (ai) {
     const out = await ai.run(EMBEDDING_MODEL, { text: [text] });
     vec = out?.data?.[0];
+  } else {
+    throw new Error("AI binding is not configured; set EMBEDDER=test only for offline tests (value not shown)");
   }
   if (!Array.isArray(vec) || vec.length !== EMBEDDING_DIMS || vec.some((n) => typeof n !== "number" || !Number.isFinite(n))) {
     throw new Error(`embedding must have ${EMBEDDING_DIMS} finite numbers (got ${vec?.length ?? 0})`); // no secrets

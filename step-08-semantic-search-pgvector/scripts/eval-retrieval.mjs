@@ -1,6 +1,7 @@
 // Step 08 `npm run eval:retrieval`. Reads evals/retrieval.json; runs pgvector search per company; reports
 // found-in-top-three + correct-abstention; CI fails if either drops. NO secrets printed; DATABASE_URL env not shown.
-// EMBEDDER=test deterministic (CI); real bge-m3 measured run needs Workers AI. Requires pgvector + embedded data.
+// EMBEDDER=test OR --test: deterministic offline embedder (CI); otherwise real bge-m3 via Workers AI
+// (WORKERS_AI_API_TOKEN + CLOUDFLARE_ACCOUNT_ID). Requires pgvector + embedded data.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -12,6 +13,8 @@ const cfg = JSON.parse(readFileSync(join(__dirname, "..", "evals", "retrieval.js
 const THRESHOLD = Number(process.env.SIMILARITY_THRESHOLD ?? cfg.threshold ?? 0.3);
 const TOPK = Number(cfg.top_k ?? 3);
 const DIMS = 1024;
+const MODEL = "@cf/baai/bge-m3";
+const useTest = process.env.EMBEDDER === "test" || process.argv.includes("--test");
 
 // deterministic test embedder (same as src/sales/embed.ts testEmbed; offline)
 function testEmbed(text) {
@@ -23,9 +26,34 @@ function testEmbed(text) {
 }
 function lit(vec) { return `[${vec.join(",")}]`; }
 
+function assertVector(vec) {
+  if (!Array.isArray(vec) || vec.length !== DIMS || vec.some((n) => typeof n !== "number" || !Number.isFinite(n))) {
+    throw new Error(`embedding must have ${DIMS} finite numbers (got ${Array.isArray(vec) ? vec.length : 0})`);
+  }
+  return vec;
+}
+
+async function realEmbed(text) {
+  const token = process.env.WORKERS_AI_API_TOKEN;
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? process.env.CF_ACCOUNT_ID;
+  if (!token || !accountId) {
+    throw new Error("real bge-m3 needs WORKERS_AI_API_TOKEN and CLOUDFLARE_ACCOUNT_ID; use --test for the offline embedder (token value not shown)");
+  }
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${MODEL}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text: [text] }),
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).slice(0, 300);
+    throw new Error(`Workers AI request failed (${res.status}): ${detail}`);
+  }
+  const body = await res.json();
+  return assertVector(body?.result?.data?.[0]);
+}
+
 async function embedQuestion(text) {
-  if (process.env.EMBEDDER === "test") return lit(testEmbed(text));
-  throw new Error("real bge-m3 measured run needs Cloudflare Workers AI (EMBEDDER!=test); BLOCKED. See NOTES.");
+  return lit(useTest ? assertVector(testEmbed(text)) : await realEmbed(text));
 }
 
 async function main() {

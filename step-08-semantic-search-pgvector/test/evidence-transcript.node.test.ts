@@ -1,11 +1,13 @@
 // Capture a GENUINE MCP transcript as test evidence (not a screenshot, not fabricated).
 // tools/list + tools/call results from a real McpServer + real PostgreSQL connector + forTenant, as Company A.
 import { writeFileSync, mkdirSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
 import type pg from "pg";
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerSalesTools } from "../src/sales/sales.js";
 import { connect, connectorUrl } from "./pg-client.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 
 let client: pg.Client;
 beforeAll(async () => { client = await connect(connectorUrl()); });

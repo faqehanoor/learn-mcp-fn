@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-08-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "7514f19a-c854-4279-a0df-66734aac888e",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -19,14 +19,19 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "fe64564d13334726bb74cbdaeb38f90e"
                        }
                    ],
     "ai": { "binding": "AI" },
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    // Empty = real Workers AI `@cf/baai/bge-m3` (1,024 dims). `test` = deterministic offline embedder for
+    // unit tests and CI only (NOT semantic). Never set `test` in a deployed Worker.
+    // SIMILARITY_THRESHOLD: empty -> 0.3 default; measured ~0.45 for real bge-m3 (0.3 for EMBEDDER=test). Abstain below it.
+    "vars": { "EMBEDDER": "", "SIMILARITY_THRESHOLD": "0.45" },
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "1f16b852b4174ae48cec2675ab5c7473" } ],
     "observability":  {
                           "enabled":  true
                       }
 }
+
 
 

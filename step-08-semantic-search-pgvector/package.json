@@ -15,7 +15,9 @@
                     "test:workers":  "vitest run",
                     "db:migrate:all":  "node db/migrate-all.mjs",
                     "embed":  "node scripts/embed.mjs",
-                    "eval:retrieval":  "node scripts/eval-retrieval.mjs"
+                    "embed:test":  "node scripts/embed.mjs --test",
+                    "eval:retrieval":  "node scripts/eval-retrieval.mjs",
+                    "eval:retrieval:test":  "node scripts/eval-retrieval.mjs --test"
                 },
     "dependencies":  {
                          "@better-auth/cimd":  "1.7.29",

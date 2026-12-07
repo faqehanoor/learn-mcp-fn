@@ -1,23 +1,125 @@
-# Step 08 Notes � pgvector search (PARTIAL)
+# Step 08 Notes — pgvector search (search by meaning, cite or abstain)
 
-## Status: PARTIAL / BLOCKED
-**Not verified, not deployed, not committed.** Required official pieces are implemented locally; **pgvector + Workers AI runtime checks could NOT be executed in this sandbox.** No fabricated results.
+**Live `/mcp` URL:** https://learn-mcp-step-08.faqehanoor022.workers.dev/mcp
+(OAuth-protected: responds `401 missing authorization header` + `WWW-Authenticate` without a token; full live tool
+calls require signing in / granting a token, not shown here. Worker `learn-mcp-step-08`, Neon `step-08`.)
 
-Implemented (not verified end-to-end):
-- migration `0008_pgvector.sql`: `CREATE EXTENSION vector`; `policy_documents`+`policy_passages` (org_id,document_id,line,content,embedding vector(1024); org in key; FK org; FORCE RLS USING+WITH CHECK; no TRUNCATE); `products.description`+`description_embedding vector(1024)`; HNSW vector indexes; applied across tenant DBs via step-7 `db:migrate:all`.
-- `embed()` `@cf/baai/bge-m3` 1024 + **deterministic test embedder `EMBEDDER=test`** + fail-loud size; `remoteBindings:false`; `WORKERS_AI_API_TOKEN` (not `CLOUDFLARE_API_TOKEN`); `splitPassages` one-per-rule.
-- `search_sales_policy` (3 nearest, signed-in company inside forTenant, cite document+line+similarity, threshold + `abstained`), `find_products`, admin `add_policy_document` (replace previous version, one txn, member+too-large error); read-only; RLS; no org/user input.
-- `evals/retrieval.json` (12; 6/company; 5+1 off-topic; expected doc+line/abstain); `npm run embed`, `npm run eval:retrieval` (found-in-top-3 + abstention; CI test embedder); `scripts/`.
-- two-company policies; lower discount limit for one; `AI` binding.
+## Status
 
-Blocked (no claim): **pgvector not available in local DB image** (`postgres:17-alpine`; `pgvector/pgvector:pg17` pull not completed; docker slow); **no Cloudflare Workers AI / no `WORKERS_AI_API_TOKEN` / no CF sign-in / no network model**; no `npm run embed`/`eval:retrieval` measured run; no `npm test` against pgvector; no Claude/ChatGPT; **no deploy (`ZodLazy`)**; no commit/push/tag/submit. `wrangler types` `write EOF` in sandbox (used `--include-runtime=false` + runtime types); **`npx tsc` green.**
+**Engineering: complete and verified locally.** Deployed to the user's own Cloudflare account on request; not tagged,
+not submitted; no fabricated results. Learner/account actions remaining are listed at the bottom.
 
-## Core rest-later
-Everything above is the official Core; screenshots `claude.png`/`chatgpt.png`, project defence, `step-08-done`, submit, real bge-m3 measured threshold tuning, hybrid-word check, `EXPLAIN` HNSW at size, cost estimate, CI, deployed Claude/ChatGPT = rest-later once pgvector + Workers AI + deploy are available.
+## What was built
 
+Step 8 on top of step 7's multi-tenant server. No tool takes a company or user ID; the tenant comes only from the
+verified token, resolved once per request, and every query runs inside `forTenant(...)` with `app.tenant_id` set per
+transaction. Row-level security stays forced.
 
-## What I learned / hard / next
-- **What I learned:** pgvector on Neon (same tables + RLS); `bge-m3` 1,024-dim via Workers AI `AI`; `splitPassages`; HNSW; tenant-scoped `forTenant`; cite document+line; **abstain below threshold**; retrieval question set in CI; admin `add_policy_document`.
-- **What was hard / how I got past it:** pgvector not available in local `postgres:17-alpine` image + `pgvector/pgvector:pg17` pull failed; Workers AI can't run in sandbox; used `EMBEDDER=test` deterministic offline embedder for tests/CI; **not verified end-to-end; no fabricated results**.
-- **What I'll learn next on my own:** real pgvector + Workers AI `@cf/baai/bge-m3` runtime; `npm run embed` + `npm run eval:retrieval` against live Neon+pgvector; CI workflow; measured threshold; `EXPLAIN` HNSW at size; hybrid word+meaning; live Claude/ChatGPT + defence; then step 9.
+- **Migration `db/migrations/0008_pgvector.sql`:** `CREATE EXTENSION vector`; `policy_documents` + `policy_passages`
+  (`org_id`, `document_id`, `line`, `content`, `embedding vector(1024)`, org in every key, FK, forced RLS
+  `USING` + `WITH CHECK`, no `TRUNCATE`, `REVOKE`); `products.description` + `products.description_embedding vector(1024)`;
+  HNSW vector indexes; applied across shared + dedicated tenant DBs via `npm run db:migrate` / `npm run db:migrate:all`.
+- **Embeddings:** `embed()` calls `@cf/baai/bge-m3` on Workers AI (`AI` binding), 1,024 dimensions, fails loudly on a
+  malformed/short vector; `splitPassages` one passage per rule/non-empty line, 1-based line citations;
+  `EMBEDDER=test` deterministic offline embedder for tests/CI only (**not semantic**; never in a deployed Worker).
+  `npm run embed` loads every policy doc per company and embeds product descriptions; `npm run embed:test` is offline;
+  `WORKERS_AI_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` for the real Workers AI REST path in `scripts/`.
+- **`search_sales_policy`** (read-only): up to 3 nearest passages (`<=>` cosine distance), scoped to the caller's
+  company, each cited with `document` + `line` + `similarity`; **abstains** below the similarity threshold with
+  `abstained: true`, empty `passages`, and a clear "not covered" message instead of guessing. Threshold:
+  `SIMILARITY_THRESHOLD` (Worker var + `searchPolicyPassages` opt), default `SIMILARITY_THRESHOLD=0.3`;
+  `npm run eval:retrieval` honors `SIMILARITY_THRESHOLD` env; **measured ~0.45 for real `@cf/baai/bge-m3`, 0.3 for `EMBEDDER=test`.**
+- **`find_products`** (read-only): product search by meaning over `description_embedding`, company-scoped, with
+  `product_id` + `name` + `similarity`; never returns another company's product.
+- **`add_policy_document`** (admin only): split → embed → atomically replace the previous version of a document inside
+  one transaction; member calls are `FORBIDDEN`; too-large documents rejected; re-embedding existing content replaces.
+- **Retrieval question set:** `evals/retrieval.json` — 12 questions, 6 per company, 5 answerable + 1 off-topic
+  (abstain) per company, expected `document` + `line` or `abstain`, `top_k: 3`, `threshold: 0.3`.
+  `npm run eval:retrieval` / `npm run eval:retrieval:test` report `found_in_top_three`, `answered`,
+  `correct_abstentions`, `abstention_rate`, `threshold`, and **fail (exit 1, "retrieval regression")** if
+  found-rate < `MIN_FOUND_RATE` (1) or abstention-rate < `MIN_ABSTENTION_RATE` (1).
+- **CI:** `.github/workflows/step-08-semantic-search-pgvector.yml` — pgvector/pgvector:pg17 service,
+  `npm ci`, `npm run typecheck`, `npm run test:node`, `npm run build`, `npm run embed:test`, `npm run eval:retrieval:test`.
+- **Two companies for manual checks:** `policies/org-demo/` (10% discount limit, 30-day returns, net-30, cold storage)
+  and `policies/org-other/` (5% discount limit, 14-day returns, net-15); same question → each company's own rule.
+- **Secrets:** no secrets committed; `.dev.vars.example` placeholders only; `.dev.vars` git-ignored; Hyperdrive id
+  is `REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID`, not a secret; Neon connection strings never stored in the repo;
+  Hyperdrive query caching **off** (a cache that can't see `app.tenant_id` could hand one company another's rows).
 
+## Verification run in this environment (2026-12-06)
+
+Local throwaway `pgvector/pgvector:pg17` (PG 17 + pgvector) **and** a real Neon `step-08` branch + pgvector;
+`npm ci`'d `node_modules`; no secrets stored in repo; Workers AI reached with the Cloudflare account's `ai:write`
+token; **deployed Worker** `learn-mcp-step-08`. Automated tests run against the local pgvector container.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Typecheck | `npm run typecheck` | **PASS** (wrangler types + `tsc`, noEmit) |
+| Full Node suite, real pgvector | `TEST_ADMIN_DATABASE_URL=…@127.0.0.1:55433/postgres npm run test:node` | **PASS — 17 files / 158 tests**, exit 0 |
+| Build | `npm run build` | **PASS** (vite, 829 modules, `dist/learn_mcp_step_08`) |
+| Loader (offline) | `DATABASE_URL=…/step08_test npm run embed:test` | **PASS** — 6 policy docs + product descriptions per company |
+| Retrieval eval (offline baseline) | `npm run eval:retrieval:test` | **PASS** — 10/10 found, 2/2 abstain, threshold 0.3 |
+| Retrieval regression gate | `MIN_FOUND_RATE=1.01 npm run eval:retrieval:test` | **FAILS exit 1**, `retrieval regression` (gate works) |
+| **Real `@cf/baai/bge-m3` measured run** | `npm run embed` + `SIMILARITY_THRESHOLD=0.45 npm run eval:retrieval` | **PASS** — 10/10 found, 2/2 abstain; see below |
+| Real Neon `step-08` + real `@cf/baai/bge-m3` embed | `npm run db:migrate` + `npm run embed` on Neon `step-08` | **PASS** — `0001`–`0008` applied; policy passages + product descriptions embedded per company |
+| Deployed Worker | `npx wrangler deploy` (`learn-mcp-step-08`) | **PASS** — `https://learn-mcp-step-08.faqehanoor022.workers.dev`; `/mcp` → `401` OAuth challenge without token |
+| Workers-runtime suite | `npm run test:workers` | **BLOCKED (env)** — `@cloudflare/vitest-plugin`/`undici` `mf_vitest_no_cjs_esm_shim` `Console` bootstrap; 0 tests run; not a step-8 defect; `test` uses the Node pool |
+
+### Retrieval numbers — offline baseline (`EMBEDDER=test`, deterministic, NOT semantic)
+
+```json
+{ "total_questions": 12, "answered": 10, "found_in_top_three": 10, "found_rate": 1,
+  "abstentions": 2, "correct_abstentions": 2, "abstention_rate": 1, "threshold": 0.3 }
+```
+
+### Retrieval numbers — real `@cf/baai/bge-m3`, measured here (Cloudflare Workers AI + local pgvector)
+
+```json
+{ "total_questions": 12, "answered": 10, "found_in_top_three": 10, "found_rate": 1,
+  "abstentions": 2, "correct_abstentions": 2, "abstention_rate": 1, "threshold": 0.45 }
+```
+
+**Threshold choice.** Threshold is embedder-specific, so it's operator-tunable (`SIMILARITY_THRESHOLD`, default `0.3`):
+
+- **Offline `EMBEDDER=test` (CI):** `0.3`. Passes 10/10 + 2/2; breaks at `0.45`.
+- **Real `@cf/baai/bge-m3`:** measured against this repo's 12-question set + policies on a real pgvector DB.
+  - At `0.3`, all 10 answerable questions still hit (`found_rate=1`) **but abstention breaks** — off-topic queries
+    score ~0.32–0.41 (e.g. "airspeed velocity of an unladen swallow" top-1 0.3217; off-topic org query top-1 0.4145),
+    so `correct_abstentions=0`, `abstention_rate=0`.
+  - **Chosen `0.45`:** `found_rate=1`, `abstention_rate=1`. Answerable questions score top-1 ≥ ~0.72; off-topic < 0.45.
+  - Real-model measurement uses the real model on **your own** corpus before relying on production; re-tune per corpus.
+- Confirm `EXPLAIN` that HNSW is used at real corpus size (outline item 8 in README; storage/Workers-AI cost estimate
+  there too). No claim is made here about `EXPLAIN` at scale.
+
+**Tenant isolation (verified, `test/pgvector.node.test.ts` + `test/tenancy/tenancy.node.test.ts`, 158-test suite):**
+`policy_documents`, `policy_passages`, `products` (including `description_embedding`) under **forced** RLS with
+`USING` + `WITH CHECK` on `app.tenant_id`, no `TRUNCATE`, org in every key; a test proves **one company's search
+never returns another company's passage**; cross-tenant `INSERT` is rejected; RLS hides another company's rows even
+with no `org` filter; signed-in company comes only from the verified token, never tool input.
+
+## Blocked / learner actions (not claimed)
+
+**Done on request (with approved access):** created Neon `step-08` branch + applied `0001`–`0008` migrations
+(pgvector); created Cloudflare D1 `learn-mcp-step-08-auth` + applied auth migrations; created KV `learn-mcp-step-08`;
+created Hyperdrive `learn-mcp-step-08` (**query caching off**) for `stockroom_connector`; set `BETTER_AUTH_SECRET`
++ `BETTER_AUTH_URL` secrets (values not shown/stored in repo); deployed Worker `learn-mcp-step-08`;
+**ran real `@cf/baai/bge-m3` `npm run embed` + retrieval eval on Neon `step-08` + Workers AI**; live `/mcp` responds
+(401 OAuth challenge). No secrets committed; no commit/push/tag.
+**Not proven:** a live **authenticated** `/mcp` tool call in Claude/ChatGPT (no client OAuth sign-in performed);
+`npm run test:workers` blocked by `@cloudflare/vitest-plugin` + `undici` bootstrap (not step-8 logic; `test` uses Node
+pool); no `EXPLAIN`/HNSW at real corpus size; screenshots/defence not captured. 
+Still per `README.md` submission checklist: `claude.png` + `chatgpt.png` (cited answer + abstention in Claude and
+ChatGPT); project defence (`SUBMITTING.md` §10) + link; tag `step-08-done` and push; submit once through the form.
+
+## Reflection
+
+- **What I learned:** pgvector on Neon inside the same tables + forced RLS; `@cf/baai/bge-m3` 1,024-dim embeddings on
+  Workers AI; chunking into cited passages; cosine `<=>` + HNSW; tenant-scoped `forTenant`; cite document+line;
+  **abstain below a threshold**; a fixed retrieval question set that fails CI on regression; admin `add_policy_document`
+  with atomic replace.
+- **What was hard / how I got past it:** pgvector isn't in stock `postgres` images — used `pgvector/pgvector:pg17`;
+  no Neon access at first — verified against local pgvector, then against a real Neon `step-08` branch + pgvector; **threshold is embedder-specific** — offline `EMBEDDER=test` abstains
+  at `0.3`, but real `@cf/baai/bge-m3` needed `0.45` (at `0.3` off-topic queries weren't rejected), so `SIMILARITY_THRESHOLD`
+  is tunable; `FORCE ROW LEVEL SECURITY` means seeds/owner updates must set `app.tenant_id` in the same transaction.
+- **What I will learn next on my own:** `EXPLAIN`/HNSW at real size + cost; hybrid word+meaning; live Claude/ChatGPT +
+  defence; step 9.
