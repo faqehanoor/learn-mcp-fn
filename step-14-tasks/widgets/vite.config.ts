@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     rollupOptions: {
-      input: { "orders-table": "widgets/OrdersTable.tsx", "sales-chart": "widgets/SalesChart.tsx", "order-form": "widgets/OrderForm.tsx" },
+      input: { "orders-table": "widgets/OrdersTable.tsx", "sales-chart": "widgets/SalesChart.tsx", "order-form": "widgets/OrderForm.tsx", "task-status": "widgets/TaskStatus.tsx" },
       output: { inlineDynamicImports: false },
     },
   },

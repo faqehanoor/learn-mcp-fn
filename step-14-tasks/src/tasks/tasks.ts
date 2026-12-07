@@ -1,9 +1,9 @@
 // Step 14: data shapes and helpers for the MCP Tasks extension.
-// The current MCP server SDK (2.4.0) exposes legacy Tasks wire types but no Tasks runtime.
-// This module does NOT register task request handlers or turn tools/call into task creation.
-// Do not describe this scaffold as a functioning Tasks implementation until transport support is added.
 //
 // Lifecycle: working -> (input_required -> working) -> completed | failed | cancelled. Terminal states never change.
+// Tasks are backed by the existing `reports` table + generate_sales_report Workflow (no separate task store).
+// Task handlers/creation are registered in workflow-task-operations.ts and task-creation.ts; this module holds
+// the shared wire shapes, capability check, and task-state helpers.
 //
 // Security (re-checked on EVERY request; nothing trusted from tool input):
 //   - identity comes only from the verified token (org_id + sub), never from params;
@@ -87,7 +87,7 @@ export interface CreateTaskResult extends Task {
   resultType: "task";
 }
 
-/** What we persist in sales_report_tasks; org + user re-checked, never taken from input. */
+/** What we persist for a report-backed task row (in `reports`); org + user re-checked, never taken from input. */
 export interface SalesReportTaskRow {
   id: string;
   org_id: string;
@@ -208,4 +208,29 @@ export function confirmationAccepted(responses: InputResponses, key: string = CO
   const r = responses?.[key];
   if (!r || r.action !== "accept") return false;
   return (r.content as { confirm?: unknown } | undefined)?.confirm === true;
+}
+
+// ------------------------------------------------------------------ cancellation ----
+/** Report statuses that are terminal for a task; a later cancel/refuse must never overwrite them. */
+export const TERMINAL_REPORT_STATUSES = ["published", "refused", "failed", "cancelled"] as const;
+
+/**
+ * Atomic, terminal-safe cancellation write for `reports`.
+ *
+ * Placeholders: $1 = org_id, $2 = report_id, $3 = user_id, $4 = reason (capped to the column length).
+ *
+ * The `status NOT IN (...)` predicate is part of the UPDATE itself, not a prior application read, so it is
+ * atomic: a completed/failed/refused/cancelled row can never be flipped to `cancelled`, even when the
+ * Workflow finishes between the read and this write. Callers still scope every write by
+ * `current_setting('app.tenant_id', ...)` + org + report + user, so a guessed id changes nothing.
+ */
+export function cancelledReportUpdate(
+  orgId: string, reportId: string, userId: string, reason: string,
+): { sql: string; args: [string, string, string, string] } {
+  return {
+    sql: `UPDATE reports SET status = 'cancelled', current_step = 'cancelled', refused_reason = $4, updated_at = now()
+      WHERE org_id = current_setting('app.tenant_id', true) AND org_id = $1 AND report_id = $2 AND user_id = $3
+        AND status NOT IN ('published', 'refused', 'failed', 'cancelled')`,
+    args: [orgId, reportId, userId, reason.slice(0, 500)],
+  };
 }

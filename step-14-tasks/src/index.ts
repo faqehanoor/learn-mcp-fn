@@ -22,6 +22,8 @@ import type { HyperdriveLike } from "./sales/db.js";
 import { registerSalesReportTools } from "./workflows/sales-report-tools.js";
 import type { SalesReportParams } from "./workflows/generate-sales-report.js";
 import { registerWorkflowTaskReadCancel } from "./tasks/workflow-task-operations.js";
+import { registerTaskCreation } from "./tasks/task-creation.js";
+import { TASKS_EXTENSION } from "./tasks/tasks.js";
 
 const SERVER_INFO = { name: "stockroom-inventory-step-14", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
@@ -32,7 +34,7 @@ interface Step11Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SET
 
 function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env): McpServer {
   const caller: Caller = callerFrom(authInfo);
-  const server = new McpServer(SERVER_INFO, { capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false }, prompts: { listChanged: false } } });
+  const server = new McpServer(SERVER_INFO, { capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false }, prompts: { listChanged: false }, tasks: { list: {}, cancel: {}, requests: { tools: { call: {} } } }, extensions: { [TASKS_EXTENSION]: {} } } });
 
   const router = createTenantRouter(env);
   const tenant = asTenantContext(caller);
@@ -51,9 +53,10 @@ function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env):
   registerCompanyTools(server, env.AUTH_DB, env.SETTINGS_KV, router, tenant);
   // Step 08 pgvector
   registerVectorTools(server, router, tenant, env.AI, async (c) => { const m = await getCurrentMember(env.AUTH_DB, c); return isAdminRole(m.role); });
-  // 2026 Tasks read/cancel custom methods. The installed SDK does not support modern task creation or update,
-  // so the Tasks capability is deliberately not advertised.
+  // Step 14 MCP Tasks: read/cancel/update/result/list custom methods plus task-augmented tool creation.
+  // The server advertises the Tasks capability above; each handler still enforces the per-request Tasks gate.
   registerWorkflowTaskReadCancel(server, env, tenant);
+  registerTaskCreation(server, env, tenant);
   // Step 09 MCP Apps
   registerWidgets(server);
   // Step 10

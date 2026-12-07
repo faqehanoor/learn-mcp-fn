@@ -11,6 +11,7 @@ export const WIDGETS = {
   ordersTable: { uri: "ui://orders-table", file: "orders-table", tool: "list_orders" },
   salesChart: { uri: "ui://sales-chart", file: "sales-chart", tool: "get_sales_summary" },
   orderForm: { uri: "ui://order-form", file: "order-form", tool: "create_order" },
+  taskStatus: { uri: "ui://task-status", file: "task-status", tool: "generate_sales_report" },
 } as const;
 
 function widgetHtml(file: string): string {
@@ -23,6 +24,7 @@ export function registerWidgets(server: McpServer): void {
     ["OrdersTable", WIDGETS.ordersTable.uri, WIDGETS.ordersTable.file],
     ["SalesChart", WIDGETS.salesChart.uri, WIDGETS.salesChart.file],
     ["OrderForm", WIDGETS.orderForm.uri, WIDGETS.orderForm.file],
+    ["TaskStatus", WIDGETS.taskStatus.uri, WIDGETS.taskStatus.file],
   ];
   for (const [name, uri, file] of entries) {
     registerAppResource(server, name, uri, {}, async () => ({ contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: widgetHtml(file) }] }));

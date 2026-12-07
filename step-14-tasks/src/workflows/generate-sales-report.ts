@@ -18,6 +18,8 @@ import { resolveTenantRouting } from "../auth/caller.js";
 import type { AuthEnv } from "../auth/auth.js";
 import type { HyperdriveLike, TxQueryable } from "../sales/db.js";
 import { aggregate, monthKey, summarize, toCents, toEpochMs, type SalesLine, type AggregateTotals, type ReportSummary } from "./sales-report-logic.js";
+// Step 14 MCP Tasks: `input_required` for >1yr reports, answered via `tasks/update`.
+import { CONFIRM_EVENT_TYPE, CONFIRM_INPUT_KEY, CONFIRM_TIMEOUT, LARGE_REPORT_DAYS, cancelledReportUpdate, confirmationAccepted } from "../tasks/tasks.js";
 
 // ------------------------------------------------------------------ shapes ----
 
@@ -28,6 +30,8 @@ export interface SalesReportParams {
   periodStart: string;                // ISO date, inclusive  (e.g. 2025-01-01)
   periodEnd: string;                  // ISO date, exclusive  (e.g. 2026-01-01)
   pageSize: number;                   // orders per durable read page
+  /** Step 14: task-based runs pause at `input_required` (confirm-large-report) when >1yr; fallback tools don't. */
+  confirmLargeReport?: boolean;
 }
 
 /** Payload `approve_report` sends with `instance.sendEvent({ type: APPROVAL_EVENT_TYPE, payload })`. */
@@ -50,10 +54,11 @@ export interface WorkflowEnv extends AuthEnv, RouterEnv {
   [key: string]: unknown;
 }
 
-/** Workflow result. `refused` ends the run cleanly (not an errored instance). */
+/** Workflow result. `refused` ends the run cleanly (not an errored instance); `cancelled` ends it terminated-clean. */
 export type SalesReportResult =
   | { status: "published"; reportId: string; orgId: string; summary: ReportSummary }
-  | { status: "refused"; reportId: string; orgId: string; reason: string };
+  | { status: "refused"; reportId: string; orgId: string; reason: string }
+  | { status: "cancelled"; reportId: string; orgId: string; reason: string };
 
 // ------------------------------------------------------------- membership ----
 
@@ -105,12 +110,25 @@ async function setCurrentStep(router: Router, tenant: TenantContext, reportId: s
   } catch { /* progress display must never fail the job */ }
 }
 
-/** Record a terminal refusal. Idempotent. */
+/** Record a terminal cancellation. Idempotent + terminal-safe. (reports.status CHECK includes 'cancelled' via migration 0011.) */
+async function markCancelled(router: Router, tenant: TenantContext, reportId: string, reason: string): Promise<void> {
+  try {
+    // Shared builder: $1 = org_id, $2 = report_id, $3 = user_id, $4 = reason; the UPDATE itself excludes
+    // terminal rows, so a Workflow that just published can never be overwritten here.
+    const { sql, args } = cancelledReportUpdate(tenant.orgId, reportId, tenant.userId, reason);
+    await withTenant(router, tenant, async (db) => {
+      await db.query(sql, args);
+    });
+  } catch { /* best-effort terminal marker */ }
+}
+
+/** Record a terminal refusal. Idempotent + terminal-safe (never overwrites a published/cancelled/failed row). */
 async function markRefused(router: Router, tenant: TenantContext, reportId: string, reason: string): Promise<void> {
   await withTenant(router, tenant, async (db) => {
     await db.query(
       `UPDATE reports SET status = 'refused', current_step = 'refused', refused_reason = $3, updated_at = now()
-       WHERE org_id = current_setting('app.tenant_id', true) AND report_id = $1 AND org_id = $2`,
+       WHERE org_id = current_setting('app.tenant_id', true) AND report_id = $1 AND org_id = $2
+         AND status NOT IN ('published', 'refused', 'failed', 'cancelled')`,
       [reportId, tenant.orgId, reason.slice(0, 500)],
     );
   });
@@ -202,6 +220,38 @@ export class GenerateSalesReport extends WorkflowEntrypoint<WorkflowEnv, SalesRe
     const startTenant = await step.do("authorize-start", STEP_RETRY, async () => requireTenant(this.env, tenant));
     await step.do("mark-started", async () => setCurrentStep(router, startTenant, reportId, "reading-orders"));
 
+    // ---- Step 14 MCP Tasks: input_required for reports covering MORE THAN A YEAR. ----
+    // Pause BEFORE any read; the client must answer `confirm-large-report` via `tasks/update`
+    // (same company + user; membership re-checked in D1 now, again before any consequential work).
+    if (params.confirmLargeReport) {
+      const windowDays = daysBetween(periodStart, periodEnd);
+      if (windowDays > LARGE_REPORT_DAYS) {
+        await step.do("mark-input-required", async () => setCurrentStep(router, startTenant, reportId, "input_required"));
+        let confirmation: { payload?: { confirm?: boolean; userId?: string; orgId?: string } | null };
+        try {
+          confirmation = await step.waitForEvent<{ confirm?: boolean; userId?: string; orgId?: string }>("wait-for-confirmation", { type: CONFIRM_EVENT_TYPE, timeout: CONFIRM_TIMEOUT });
+        } catch {
+          const reason = `Confirmation not received within ${CONFIRM_TIMEOUT}.`;
+          await step.do("cancel-confirm-timeout", async () => markCancelled(router, startTenant, reportId, reason));
+          return { status: "cancelled", reportId, orgId, reason };
+        }
+        // Answer must come from the SAME company + user who started the task, with confirm=true.
+        const p = confirmation.payload ?? {};
+        const sameTenant = p.orgId === orgId && p.userId === tenant.userId;
+        const accepted = sameTenant && confirmationAccepted({ [CONFIRM_INPUT_KEY]: { action: "accept", content: { confirm: p.confirm === true } } });
+        // Authority at run time: user must STILL be an active member right now.
+        const stillMember = await step.do("recheck-membership-after-confirm", async () => Boolean(await safeGetMember(this.env, tenant)));
+        if (!accepted || !stillMember) {
+          const reason = !stillMember
+            ? "Authority lost: user is no longer an active member of the company."
+            : "User did not confirm the large report.";
+          await step.do("cancel-confirmation", async () => markCancelled(router, startTenant, reportId, reason));
+          return { status: "cancelled", reportId, orgId, reason };
+        }
+        await step.do("mark-confirmed", async () => setCurrentStep(router, startTenant, reportId, "reading-orders"));
+      }
+    }
+
     // ---- Step: count orders in the period -> number of durable read pages. ----
     const totalOrders = await step.do("count-orders", STEP_RETRY, async () => {
       const t = await requireTenant(this.env, tenant); // re-check membership inside the step
@@ -241,7 +291,8 @@ export class GenerateSalesReport extends WorkflowEntrypoint<WorkflowEnv, SalesRe
              order_count = EXCLUDED.order_count, line_count = EXCLUDED.line_count,
              total_quantity = EXCLUDED.total_quantity, total_revenue_cents = EXCLUDED.total_revenue_cents,
              totals_month = EXCLUDED.totals_month, totals_product = EXCLUDED.totals_product,
-             totals_customer = EXCLUDED.totals_customer, summary = EXCLUDED.summary, updated_at = now()`,
+             totals_customer = EXCLUDED.totals_customer, summary = EXCLUDED.summary, updated_at = now()
+           WHERE reports.status <> 'cancelled'`,
           [orgId, reportId, tenant.userId, reportId, periodStart, periodEnd,
            s.orderCount, s.lineCount, s.totalQuantity, s.totalRevenueCents, s.currency,
            JSON.stringify(totals.byMonth), JSON.stringify(totals.byProduct), JSON.stringify(totals.byCustomer), JSON.stringify(s)],
@@ -272,10 +323,10 @@ export class GenerateSalesReport extends WorkflowEntrypoint<WorkflowEnv, SalesRe
       const approverUserId = approval.payload?.approverUserId ?? "";
       // Authority at run time: re-read D1 NOW, don't trust the approval event or the role captured at start.
       const starter = await safeGetMember(this.env, { userId: tenant.userId, orgId });
-      if (!starter) return { published: false as const, reason: "Run starter is no longer an active member of the company." };
+      if (!starter) return { published: false as const, cancelled: false as const, reason: "Run starter is no longer an active member of the company." };
       const approver = await safeGetMember(this.env, { userId: approverUserId, orgId });
-      if (!approver) return { published: false as const, reason: "Approver is no longer an active member of the company." };
-      if (!isAdminRole(approver.role)) return { published: false as const, reason: "Approver is no longer an admin of the company." };
+      if (!approver) return { published: false as const, cancelled: false as const, reason: "Approver is no longer an active member of the company." };
+      if (!isAdminRole(approver.role)) return { published: false as const, cancelled: false as const, reason: "Approver is no longer an admin of the company." };
 
       // Re-resolve routing for the (still-member) starter; publish inside one RLS-scoped transaction.
       const routing = await resolveTenantRouting(this.env.HYPERDRIVE, orgId);
@@ -283,18 +334,29 @@ export class GenerateSalesReport extends WorkflowEntrypoint<WorkflowEnv, SalesRe
         userId: tenant.userId, orgId, role: isAdminRole(starter.role) ? "admin" : "member",
         tier: routing.tier, databaseBindingName: routing.databaseBindingName,
       };
-      await withTenant(router, tenantNow, async (db) => {
-        await db.query(
+      const updated = await withTenant(router, tenantNow, async (db) => {
+        // A concurrent cancel may have marked the row terminal while this step was in flight. The predicate is
+        // part of the UPDATE, so cancelled/failed/refused rows are never published over.
+        const res = await db.query(
           `UPDATE reports SET status = 'published', current_step = 'published', published_at = now(),
              approved_by = $3, updated_at = now()
-           WHERE org_id = current_setting('app.tenant_id', true) AND report_id = $1 AND org_id = $2`,
+           WHERE org_id = current_setting('app.tenant_id', true) AND report_id = $1 AND org_id = $2
+             AND status <> 'cancelled'`,
           [reportId, orgId, approverUserId],
         );
+        return res.rowCount ?? res.rows.length;
       });
-      return { published: true as const };
+      if (updated === 0) {
+        return { published: false as const, cancelled: true as const, reason: "Task was cancelled before publishing." };
+      }
+      return { published: true as const, cancelled: false as const };
     });
 
     if (!published.published) {
+      if (published.cancelled) {
+        // Cancellation won the race; the row is already terminal, so nothing else may overwrite it.
+        return { status: "cancelled", reportId, orgId, reason: published.reason };
+      }
       // Rights were lost between approval and publish -> end the run as refused with a clear reason.
       await step.do("refuse-authority-lost", async () => markRefused(router, startTenant, reportId, published.reason ?? "authority lost"));
       return { status: "refused", reportId, orgId, reason: published.reason ?? "authority lost" };
@@ -302,6 +364,13 @@ export class GenerateSalesReport extends WorkflowEntrypoint<WorkflowEnv, SalesRe
 
     return { status: "published", reportId, orgId, summary };
   }
+}
+
+/** Whole days between two ISO dates (periodEnd - periodStart). */
+function daysBetween(start: string, end: string): number {
+  const a = Date.parse(`${start}T00:00:00Z`); const b = Date.parse(`${end}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+  return Math.max(0, Math.round((b - a) / 86_400_000));
 }
 
 function clampPageSize(n: number): number {
