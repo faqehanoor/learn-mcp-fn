@@ -59,3 +59,14 @@ Docker container `pg-test` (`postgres:17-alpine`, `127.0.0.1:55432`) was started
 
 
 
+
+## TEST ACCOUNT (test DB only, not a personal user)
+- Created on live test DB learn-mcp-step-07-auth + Neon production test org on 2026-12-07.
+- Email: stockroom-test@example.com, password removed (test account only); name Stockroom Test, role admin.
+- emailVerified set to 1 in D1 **manually for testing only**; no real verification email was sent (step 07 ships captureVerificationEmail, no production provider).
+- Auto-created organization Stockroom Test's company. Remove this test account before production.
+
+
+
+
+
