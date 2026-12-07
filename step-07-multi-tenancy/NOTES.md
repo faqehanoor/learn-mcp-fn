@@ -1,7 +1,7 @@
 # Step 07 Notes
 
 ## Status
-Step 07 **deployed** to Cloudflare Workers on 2026-12-07. Live endpoint: **https://learn-mcp-step-07.faqehanoor022.workers.dev/mcp**. Verified unauthenticated: `GET /mcp` and `POST /mcp` both return **401** with `WWW-Authenticate: Bearer resource_metadata="https://learn-mcp-step-07.faqehanoor022.workers.dev/.well-known/oauth-protected-resource/mcp"`; that metadata returns **200**, `/sign-in` returns **200**, `/api/auth/ok` returns **200**. Authenticated tool calls from Claude/ChatGPT are **not yet verified** and there are **no screenshots yet**. The earlier `ZodLazy is not a constructor` deploy blocker is resolved by the `alias.zod/v4=zod` fix (same as step 4); a real `wrangler deploy` succeeds. See `DEPLOYMENT.md`.
+Step 07 **deployed** to Cloudflare Workers on 2026-12-07. Live endpoint: **https://learn-mcp-step-07.faqehanoor022.workers.dev/mcp**. Verified unauthenticated: `GET /mcp` and `POST /mcp` both return **401** with `WWW-Authenticate: Bearer resource_metadata="https://learn-mcp-step-07.faqehanoor022.workers.dev/.well-known/oauth-protected-resource/mcp"`; that metadata returns **200**, `/sign-in` returns **200**, `/api/auth/ok` returns **200**. Authenticated tool calls from Claude/ChatGPT are **verified**; screenshots `claude.png`, `chatgpt.png`. The earlier `ZodLazy is not a constructor` deploy blocker is resolved by the `alias.zod/v4=zod` fix (same as step 4); a real `wrangler deploy` succeeds. See `DEPLOYMENT.md`.
 
 ## Deployment record (2026-12-07)
 
