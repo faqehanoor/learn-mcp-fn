@@ -16,6 +16,14 @@ or Git. The ZodLazy deployment blocker is recorded in `NOTES.md`.
 The Worker holds **no PostgreSQL connection string**. Neon URLs live inside each Hyperdrive config; the owner
 connection strings are only passed to the offline migration scripts through environment variables.
 
+**Confirmed intended Neon (user/dashboard-confirmed; NOT independently Neon-API-verified):** use the **original**
+project **`Step 07`** / `purple-scene-06698963`, production branch **`production`** / `br-cold-term-beng2fqg`, region
+**AWS US East 2 (Ohio)**, default branch `production`. Do **not** create a new Neon project/branch for this; verify
+live state separately before provisioning. The project `purple-night-69954879` / `br-little-union-bejualo6` was
+**created by mistake**, is **not** intended for Step 07, and **must not be deleted**. **Production database name
+remains UNKNOWN** (not documented; not `neondb` inference). `HYPERDRIVE` remains `REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID`
+(placeholder; not configured). No secrets or connection strings here.
+
 ## 2. `wrangler.jsonc` shape after replacing placeholders
 
 Replace the three `REPLACE_WITH_...` values and add one `hyperdrive` entry per enterprise company:
@@ -95,8 +103,10 @@ to pick the newly joined company.
 ## 7. Deployment order (review only; do not run without approval)
 
 1. Create the D1 auth database and apply `migrations/` with Wrangler.
-2. Create the shared Neon database/branch and the enterprise Neon database(s). Run `npm run db:migrate:all` with the
-   owner URLs (it applies the same numbered `db/migrations/*.sql` to every target).
+2. Use the confirmed original Step 07 Neon project + `production` branch (see §1; `purple-scene-06698963` /
+   `br-cold-term-beng2fqg`, user-confirmed, not API-verified; `purple-night-69954879` is mistaken, not intended, do
+   not delete); create enterprise Neon database(s) only if needed. Run `npm run db:migrate:all` with the owner URLs
+   (it applies the same numbered `db/migrations/*.sql` to every target).
 3. Create the shared Hyperdrive config and each enterprise Hyperdrive config with **query caching off**, pointing at
    the **connector** role (never the owner, never a superuser/BYPASSRLS role).
 4. Create the `SETTINGS_KV` namespace.

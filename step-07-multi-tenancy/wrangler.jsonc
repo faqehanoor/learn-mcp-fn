@@ -22,7 +22,7 @@
                            "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
                        }
                    ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "6076f25f736b4234b9a37b2471976ef4" } ],
     "observability":  {
                           "enabled":  true
                       },
