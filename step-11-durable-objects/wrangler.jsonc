@@ -19,14 +19,17 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "8e350d2c59ed4eca958ace4e276ec489"
                        }
                    ],
     "ai": { "binding": "AI" },
     // Step 11: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-    "migrations": [ { "tag": "step-11-v1", "new_classes": [ "UserState" ] } ],
+    "migrations": [ { "tag": "step-11-v1", "new_sqlite_classes": [ "UserState" ] } ],
     "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "14fc11312b3d4e0b96ca0ef1661bddbe" } ],
+    // Avoid two copies of Zod in the workerd bundle (ZodLazy is not a constructor, code 10021);
+    // same fix as steps 4, 7 and 10.
+    "alias": { "zod/v4": "zod" },
     "observability":  {
                           "enabled":  true
                       }

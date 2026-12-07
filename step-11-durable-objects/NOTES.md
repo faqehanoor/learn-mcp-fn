@@ -1,4 +1,14 @@
-Live `/mcp` URL: **Pending deployment.** No endpoint is claimed for this step.
+Live `/mcp` URL: **https://learn-mcp-step-11.faqehanoor022.workers.dev/mcp** (deployed 2026-12-07)
+
+Verified unauthenticated: `GET /mcp` and `POST /mcp` → **401** with an OAuth `WWW-Authenticate` challenge; `/.well-known/oauth-protected-resource/mcp` → **200**; `/api/auth/ok` → **200**. Authenticated tool calls from Claude/ChatGPT are **not yet verified**; no screenshots yet.
+
+Deployment record:
+- Worker `learn-mcp-step-11`; D1 `learn-mcp-step-11-auth` (`a9034136-8479-49aa-880a-f8f26d754c89`), auth migrations already applied remotely.
+- Hyperdrive `8e350d2c59ed4eca958ace4e276ec489`, caching **disabled**, connector role `stockroom_connector` (`bypassrls=false`).
+- Neon: project `calm-glade-28441733` (`step 11`), branch **`step-11`** (`ep-fragrant-rice-be5livpf`), database `neondb`; migrations applied through `0010`.
+- Durable Object `UserState` created with `new_sqlite_classes` (the free plan rejects `new_classes`; error 10097).
+- Secrets: `BETTER_AUTH_SECRET` (48 random chars), `BETTER_AUTH_URL`.
+- Fix applied during deploy: added `"alias": { "zod/v4": "zod" }` to `wrangler.jsonc` (same `ZodLazy` bundling issue as steps 4, 7 and 10).
 
 # Step 11 — Durable Objects
 
