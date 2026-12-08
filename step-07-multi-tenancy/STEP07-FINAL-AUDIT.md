@@ -1,5 +1,7 @@
 # Step 07 final audit
 
+> **Superseded (2026-12-07).** This audit was written before the deployment. The step is now deployed to Cloudflare Workers and was tested from Claude and ChatGPT, with screenshots committed. See [`NOTES.md`](./NOTES.md) for the current state; the audit below is kept as history of the local review.
+
 **Scope:** `step-07-multi-tenancy` only. No files in another step were edited. Nothing was deployed, and no remote
 database, secret, migration, commit, tag or push was changed.
 

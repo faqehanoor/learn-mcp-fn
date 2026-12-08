@@ -86,12 +86,14 @@ binding fails closed (no shared fallback), and runs `list_orders` through the ro
 real `company_settings` + RLS (partial update preserves other fields, KV key is org-scoped and cleared, member gets 403,
 cross-company/self removal refused).
 
-## Not done
-**Not deployed.** The `ZodLazy is not a constructor` (`code 10021`) startup blocker is **resolved** (`zod/v4`→`zod`
-alias in `wrangler.jsonc` + `vite.config.ts`, same fix as step 4; `wrangler deploy --dry-run` + `wrangler check
-startup` pass); a real `wrangler deploy` was not run because step-07 Hyperdrive/KV ids, a reachable Neon `step-07`
-branch + owner URL, remote D1 migrations and `BETTER_AUTH_SECRET` are unavailable in this environment. **No live
-`/mcp`, no Claude/ChatGPT screenshots, no enterprise cloud DB (not created; local dedicated DB used in tests; no
-paid/no sign-in), no per-company SSO (optional).** Browser invite-acceptance page **is** added and Node-tested; not
-live-verified. **Locally committed + tagged `step-07-done`; no push/PR/submit.** No secrets.
+## Current status (2026-12-09)
+**Deployed** on 2026-12-07 as `learn-mcp-step-07` (`https://learn-mcp-step-07.faqehanoor022.workers.dev/mcp`) with D1 auth, Hyperdrive (query caching off) and the settings KV; the full Node suite passes (**180 tests, 19 files**). The `ZodLazy is not a constructor` blocker was resolved with the `zod/v4` -> `zod` alias (same fix as step 4).
+
+Still not covered:
+- **Enterprise tier on a real cloud database.** The router is tested against a second local PostgreSQL database; no second Neon project was created for an enterprise company.
+- **Per-company SSO** is optional and not implemented.
+- **Invite acceptance in a browser** is Node-tested only; it needs a signed-in session and a verified email.
+- **Production email delivery.** Dev/test captures verification mail; no provider is configured.
+- `npm run test:workers` does not start in this Windows environment, so the Node suite is the evidence.
+
 

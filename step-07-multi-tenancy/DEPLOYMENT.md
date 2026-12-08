@@ -1,8 +1,9 @@
-# Step 07 deployment configuration (prepared, NOT executed)
+# Step 07 deployment configuration (executed 2026-12-07)
 
-This file lists exactly what a Step-07 deployment needs. **Nothing here was deployed, created, or applied to a
-remote account.** It exists so the deployment review has one checklist. No secrets belong in this file, `wrangler.jsonc`,
-or Git. The ZodLazy deployment blocker is recorded in `NOTES.md`.
+> **This deployment was executed on 2026-12-07.** The Worker `learn-mcp-step-07` is live at
+> `https://learn-mcp-step-07.faqehanoor022.workers.dev/mcp`, with D1, Hyperdrive and the settings KV bound
+> (see [`NOTES.md`](./NOTES.md)). The sections below are kept as the deployment checklist that was followed.
+
 
 ## 1. Bindings to create in the operator's Cloudflare account
 

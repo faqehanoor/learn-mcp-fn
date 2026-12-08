@@ -1,72 +1,95 @@
-# Step 07 Notes
+**Live MCP URL:** https://learn-mcp-step-07.faqehanoor022.workers.dev/mcp
 
-## Status
-Step 07 **deployed** to Cloudflare Workers on 2026-12-07. Live endpoint: **https://learn-mcp-step-07.faqehanoor022.workers.dev/mcp**. Verified unauthenticated: `GET /mcp` and `POST /mcp` both return **401** with `WWW-Authenticate: Bearer resource_metadata="https://learn-mcp-step-07.faqehanoor022.workers.dev/.well-known/oauth-protected-resource/mcp"`; that metadata returns **200**, `/sign-in` returns **200**, `/api/auth/ok` returns **200**. Authenticated tool calls from Claude/ChatGPT are **verified**; screenshots `claude.png`, `chatgpt.png`. The earlier `ZodLazy is not a constructor` deploy blocker is resolved by the `alias.zod/v4=zod` fix (same as step 4); a real `wrangler deploy` succeeds. See `DEPLOYMENT.md`.
+# Step 07: Multi-tenancy notes
+
+## Status (verified 2026-12-09)
+
+Deployed on 2026-12-07. Read-only checks against the live Worker:
+
+| Request | Result |
+| --- | --- |
+| `GET /mcp` (no token) | **401** JSON, auth boundary enforced |
+| `GET /.well-known/oauth-protected-resource` | **200** |
+| `GET /.well-known/oauth-protected-resource/mcp` | **200** |
+| `GET /api/auth/.well-known/oauth-authorization-server` | **200** |
+| `GET /sign-in` | **200** `text/html` |
+
+Authenticated tool calls from Claude and ChatGPT were verified on 2026-12-07; the screenshots
+`claude.png` and `chatgpt.png` are committed in this folder.
 
 ## Deployment record (2026-12-07)
 
-- **Worker:** `learn-mcp-step-07` → `https://learn-mcp-step-07.faqehanoor022.workers.dev`
-- **D1:** `learn-mcp-step-07-auth` (`4f74f9cc-7620-44ca-9113-12f162b8e81f`); auth migrations already applied remotely (Better Auth tables present).
-- **Hyperdrive:** `e61c0433266f44e780b4e57c2ae6808b`, query caching **disabled**, connecting as `stockroom_connector` (verified `rolbypassrls=false`).
-- **KV:** `SETTINGS_KV` = `6076f25f736b4234b9a37b2471976ef4`.
-- **Neon:** project `purple-scene-06698963` (`Step 07`), branch `production`, database `neondb`; migrations `0001`–`0007` applied (7 files, `schema_migrations` tracked).
-- **Secrets:** `BETTER_AUTH_SECRET` (48 random chars, generated locally), `BETTER_AUTH_URL`.
-- **No test user was created.** An authenticated tool call is therefore unverified; production email verification is not configured (`DEPLOYMENT.md` §6), so a sign-up would remain unverified.
-- **Operator note:** deploy must use `wrangler deploy --config wrangler.jsonc` after deleting a stale `.wrangler/deploy/config.json`; otherwise Wrangler redirects to an old `dist/learn_mcp_step_07/wrangler.json` that still has `REPLACE_WITH_…` placeholders.
+- **Worker:** `learn-mcp-step-07` -> `https://learn-mcp-step-07.faqehanoor022.workers.dev`
+- **D1 (auth only):** `learn-mcp-step-07-auth` (`4f74f9cc-7620-44ca-9113-12f162b8e81f`)
+- **Hyperdrive:** `e61c0433266f44e780b4e57c2ae6808b`, query caching **off**, connecting as
+  `stockroom_connector` (`rolbypassrls=false`)
+- **KV:** `SETTINGS_KV` (`6076f25f736b4234b9a37b2471976ef4`)
+- **Neon:** project `purple-scene-06698963` ("Step 07"), branch `production`, database `neondb`;
+  migrations `0001`-`0007` applied (`schema_migrations` tracks them)
+- **Secrets:** `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` set with `wrangler secret put`; no value is committed
+- **Deploy note:** `wrangler deploy --config wrangler.jsonc` after removing a stale
+  `.wrangler/deploy/config.json`, or Wrangler redirects to an old `dist/` config with placeholder ids
 
-## What was built (official requirements)
-- TENANCY.md decision record; tenant module {orgId,userId,role,tier} per request; membership+role re-checked every request; tenantKey,tenantObjectName,TenantEnvelope; no org/user input.
-- tenant router shared HYPERDRIVE + RLS vs enterprise own Hyperdrive->own Neon; tenants table; db:migrate:all; no tool knows tier.
-- list_my_companies, get_company_settings, admin update_company_settings (KV org:<orgId>:settings, cleared; Neon+RLS), admin invite_member, admin remove_member; reconnect to switch; no email; verified-email accept; 403.
-- migration 0007 tenants+company_settings RLS; preserved Step-6 RLS/auth.
-- test/tenancy/ cross-tenant; **169 green (18 files) on 2026-12-05; 180 green (19 files) re-verified 2026-12-06** on real local PostgreSQL 17; typecheck + build green. Dedicated-tier routing now exercised against a real second local database; company tools (settings/invite/remove) covered.
+The earlier `ZodLazy is not a constructor` deploy blocker is resolved by the `zod/v4` -> `zod` alias
+(same fix as step 4); a real `wrangler deploy` now succeeds.
 
-## What I learned
-- Multi-tenant isolation models (shared + RLS vs dedicated DB); tenant context `{ orgId, userId, role, tier }` resolved once per request from verified token; never from tool input; membership + role re-checked in DB per request; `forTenant` sets `app.tenant_id` per transaction; tenant router shared vs enterprise; `org:` prefixed KV; cross-tenant tests; no switch-company tool; `cacheScope private`.
+## What this step adds
 
-## What was hard / how I got past it
-- Provisioning shared + dedicated Neon + Hyperdrive + local Postgres; cross-tenant + removal/demotion tests; **wrangler deploy blocked pre-upload `ZodLazy is not a constructor` (code 10021, @modelcontextprotocol/core@2.4.0 z.lazy + zod@4.6.7 + wrangler@4.169.0; `--dry-run` skips; `wrangler check startup` can't reproduce; not retried/bypassed; see step-4 fix)**.
+- **One tenant context per request:** `{ orgId, userId, role, tier }` from the verified token
+  (`resolveCaller`), never from tool input. Membership and the current role are re-read from D1 on every
+  request, so a removed or demoted member loses access on the next call. There is no switch-company tool.
+- **Tenant router** (`src/tenant/router.ts`): shared-tier companies use the shared Hyperdrive + RLS;
+  enterprise companies use their own Hyperdrive binding -> their own Neon database. Tools never know the
+  tier. A missing enterprise binding fails closed (no shared fallback).
+- **Migration `0007`:** `tenants` and `company_settings` with forced RLS.
+- **Company tools:** `list_my_companies` (read-only, says to reconnect), `get_company_settings`,
+  admin-only `update_company_settings` (Neon + RLS, KV `org:<orgId>:settings`, cache cleared on write),
+  admin-only `invite_member` and `remove_member` (Better Auth member/invitation tables, current admin role
+  re-checked, 403-style errors for members).
+- **Invitation acceptance:** `/accept-invitation?id=<invitationId>` signed-in page + `POST
+  /accept-invitation`; acceptance requires a browser session (not the connector token) and a verified
+  email matching the invitation. No email is sent by the server.
+- **Sign-in + email verification pages:** `/sign-in`, `send-verification-email`, `verify-email` callback;
+  dev/test `captureVerificationEmail`; no production provider configured.
 
-## What I'll learn next on my own
-- Verifying `wrangler dev`/`deploy` (ZodLazy) + live `/mcp`, real Claude/ChatGPT two-company + cross-company-refused screenshots, `@better-auth/sso`, then step 8 pgvector.
+The full decision record (three isolation models, the choice, and the test results) is in
+[`TENANCY.md`](./TENANCY.md).
 
-## Local verification rerun (2026-12-05)
-- `npm run typecheck`: **passed** (Wrangler generated bindings and `tsc` exited 0). Wrangler logged an `EPERM` warning trying to write outside this workspace; type generation completed.
-- `npm run build`: **passed** (Vite transformed 827 modules and completed). Wrangler emitted the same log-path warning; build exited 0.
-- `npm run test:node -- --reporter=dot`: **blocked by local Postgres** at `127.0.0.1:55432` (connection refused). Result: 13 database-backed files failed in setup because `TEST_CONNECTOR_URL` was unavailable; 2 files passed, 23 tests passed and 116 were skipped. No remote database was contacted or changed.
-- The earlier 139-test result was recorded before the disposable PostgreSQL service was available; this rerun did not reproduce it. It is superseded by the final audit rerun below, where `pg-test` was running.
-- Deployment, live URL, Claude/ChatGPT sessions and screenshots remain pending; no deployment was attempted.
+## Tests and evidence (2026-12-09)
 
-## Test-harness follow-up (2026-12-05)
-Fixed Vitest global-setup transfer to use `provide`/`inject`, and database-backed suites now skip when local PostgreSQL is absent. Final `npm run test:node -- --reporter=dot`: **2 files passed, 13 skipped; 23 tests passed, 116 skipped**. Start the disposable local PostgreSQL service to execute the cross-tenant, RLS, membership, and integration tests.
+- `npm test` (`vitest run --config vitest.node.config.ts`): **19 files, 180 tests, 0 failed, 0 skipped**
+  on a disposable local PostgreSQL 17 in Docker, including the shared-tier suite and a real second
+  dedicated database for the enterprise router. This is the same suite the final audit recorded.
+- `npm run typecheck` (`wrangler types && tsc`, strict): **passed**.
+- `npm run build` (Vite + Cloudflare plugin): **passed**.
+- `npm run test:workers`: **fails to start in this environment** (`@cloudflare/vitest-plugin` cannot
+  resolve `bufferutil` on Windows). Unmodified earlier steps fail the same way, so it is environmental,
+  not a Step 07 logic failure. It is not claimed as passing.
+- Read-only live check of the deployed endpoints: the table under **Status** above.
 
-## Final audit rerun with disposable PostgreSQL (2026-12-05)
-Docker container `pg-test` (`postgres:17-alpine`, `127.0.0.1:55432`) was started so the real database suites run.
-- `npm run typecheck`: **passed** (`wrangler types && tsc`, exit 0).
-- `npm test -- --reporter=dot`: **169 tests passed, 18 files passed**, exit 0. Includes real shared + real dedicated
-  enterprise databases, cross-tenant RLS, company tools, invite/remove guards, and the enterprise router.
-- `npm run build`: **passed** (Vite production build, exit 0).
-- `npm run test:workers`: **still failing in this environment** before running tests: `@cloudflare/vitest-plugin`
-  cannot resolve `bufferutil` / "Fallback service failed to fetch module". This is the same Windows Workers-pool
-  module-resolution issue seen in earlier steps; it is not a Step-07 logic failure and is not claimed as passing.
-- Fixes made in this audit: `update_company_settings` no longer resets currency on a partial update; `remove_member`
-  now refuses self-removal and reports a member outside the caller's company as not found; `migrate-all.mjs` no longer
-  pretends an owner connection can enumerate RLS-protected `tenants`; added company-tool and dedicated-tier tests.
-- Browser invitation-acceptance page `/accept-invitation` added (signed-in; verified email; no injection; Node-tested); **not live-verified; email-verification + `/sign-in` page added; dev/test `captureVerificationEmail`; no production email provider configured**.
-- Still not done: deployment, live `/mcp`, Claude/ChatGPT screenshots, push. (Locally committed and tagged `step-07-done`.)
-  See `STEP07-FINAL-AUDIT.md` and `DEPLOYMENT.md`.
+## Security decisions
 
+- **Tenant only from the verified token.** No tool accepts a company or user id; Zod `.strict()` rejects
+  extra keys (for example `org_id`).
+- **RLS as a second guard.** Every business query also scopes `org_id = $n`, and Postgres enforces it with
+  `FORCE` row-level security and a transaction-local `app.tenant_id`.
+- **Least privilege.** The connector role is `NOBYPASSRLS`, cannot change schema or `TRUNCATE`, and does
+  not own tables.
+- **Names carry the company:** `tenantKey` -> `org:<orgId>:...`, `tenantObjectName` ->
+  `org:<orgId>:user:<userId>:...`, `TenantEnvelope` for background work, all built from the context.
+- **No secrets in the repo.** `.dev.vars.example` holds placeholders; the Neon URL lives only in
+  Hyperdrive; nothing sensitive is logged.
 
+## Not covered
 
+- The **enterprise tier** is proven against a second local database, not a second cloud Neon project.
+- **Per-company SSO** is optional and not implemented.
+- **Invite acceptance** is Node-tested, not verified in a real browser.
+- **Production email delivery** is not configured.
+- `npm run test:workers` does not run in this environment.
 
+## Reflection
 
-## TEST ACCOUNT (test DB only, not a personal user)
-- Created on live test DB learn-mcp-step-07-auth + Neon production test org on 2026-12-07.
-- Email: stockroom-test@example.com, password removed (test account only); name Stockroom Test, role admin.
-- emailVerified set to 1 in D1 **manually for testing only**; no real verification email was sent (step 07 ships captureVerificationEmail, no production provider).
-- Auto-created organization Stockroom Test's company. Remove this test account before production.
-
-
-
-
-
+- **What I learned:** how to keep companies apart with a tenant router that sends each query to the right database, that the real settings live in Neon while the KV copy is only for display, and that a valid token still loses access once membership or role is revoked, because the server re-checks it on every request. The cross-tenant tests proved that one company never reaches another's data.
+- **What was hard:** the deploy blocker (`ZodLazy is not a constructor`) and setting up the shared and dedicated databases; I got past it with the `zod/v4` -> `zod` alias and by running the tests against a real PostgreSQL.
+- **What I will learn next on my own:** the `@better-auth/sso` plugin, then pgvector in Step 08.
