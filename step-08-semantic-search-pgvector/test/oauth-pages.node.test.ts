@@ -91,7 +91,8 @@ describe("GET /sign-up page", () => {
     expect(html).toContain('<form id="signup"');
     expect(html).toContain('autocomplete="new-password"');
     expect(html).toContain('minlength="12"');
-    expect(html).toContain('/sign-up/email');
+    expect(html).toContain('postJson("/api/auth/sign-up/email"');
+    expect(html).not.toMatch(/postJson\(AUTH_BASE/);
     expect(html).not.toContain("Not Found");
   });
 

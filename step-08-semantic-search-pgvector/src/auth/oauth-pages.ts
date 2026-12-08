@@ -309,7 +309,7 @@ ${hidden}
     if(password.length<12){showError("Password must be at least 12 characters.");return;}
     setBusy(true);if(status)status.textContent="Creating account...";
     try{
-      await postJson(AUTH_BASE + "/sign-up/email",{name:name,email:email,password:password});
+      await postJson("/api/auth/sign-up/email",{name:name,email:email,password:password});
       if(status)status.textContent="";
       showError("Account created. If verification is required, verify your email, then return to sign in.");
       form.reset();setBusy(false);
