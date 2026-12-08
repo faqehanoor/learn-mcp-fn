@@ -6,8 +6,9 @@ calls require signing in / granting a token, not shown here. Worker `learn-mcp-s
 
 ## Status
 
-**Engineering: complete and verified locally.** Deployed to the user's own Cloudflare account on request; not tagged,
-not submitted; no fabricated results. Learner/account actions remaining are listed at the bottom.
+**Engineering: complete and verified locally.** Deployed to the user's own Cloudflare account on request; the
+browser sign-in pages are live as of 2026-12-09. Tagged `step-08-done`; not submitted; no fabricated results.
+Learner/account actions remaining are listed at the bottom.
 
 ## What was built
 
@@ -55,7 +56,7 @@ token; **deployed Worker** `learn-mcp-step-08`. Automated tests run against the 
 | Check | Command | Result |
 | --- | --- | --- |
 | Typecheck | `npm run typecheck` | **PASS** (wrangler types + `tsc`, noEmit) |
-| Full Node suite, real pgvector | `TEST_ADMIN_DATABASE_URL=…@127.0.0.1:55433/postgres npm run test:node` | **PASS — 17 files / 158 tests**, exit 0 |
+| Full Node suite, real pgvector | `TEST_ADMIN_DATABASE_URL=…@127.0.0.1:55433/postgres npm run test:node` | **PASS — 18 files / 174 tests**, exit 0 |
 | Build | `npm run build` | **PASS** (vite, 829 modules, `dist/learn_mcp_step_08`) |
 | Loader (offline) | `DATABASE_URL=…/step08_test npm run embed:test` | **PASS** — 6 policy docs + product descriptions per company |
 | Retrieval eval (offline baseline) | `npm run eval:retrieval:test` | **PASS** — 10/10 found, 2/2 abstain, threshold 0.3 |
@@ -91,11 +92,25 @@ token; **deployed Worker** `learn-mcp-step-08`. Automated tests run against the 
 - Confirm `EXPLAIN` that HNSW is used at real corpus size (outline item 8 in README; storage/Workers-AI cost estimate
   there too). No claim is made here about `EXPLAIN` at scale.
 
-**Tenant isolation (verified, `test/pgvector.node.test.ts` + `test/tenancy/tenancy.node.test.ts`, 158-test suite):**
+**Tenant isolation (verified, `test/pgvector.node.test.ts` + `test/tenancy/tenancy.node.test.ts`, 174-test suite):**
 `policy_documents`, `policy_passages`, `products` (including `description_embedding`) under **forced** RLS with
 `USING` + `WITH CHECK` on `app.tenant_id`, no `TRUNCATE`, org in every key; a test proves **one company's search
 never returns another company's passage**; cross-tenant `INSERT` is rejected; RLS hides another company's rows even
 with no `org` filter; signed-in company comes only from the verified token, never tool input.
+
+## Fix after the audit (2026-12-09)
+
+The browser OAuth pages were missing: `/sign-in` returned **404** on the deployed server (the route was forwarded
+to Better Auth's API handler, which has no HTML pages), so a person could not sign in from Claude or ChatGPT.
+Step 07's page modules (`src/auth/sign-in-page.ts`, `src/auth/oauth-pages.ts`) were ported in, and `src/index.ts`
+now serves `/sign-in`, `/sign-up`, `/select-company` and `/consent` as HTML before the auth handler, with the
+client name for the consent page read from D1 (`oauthClient`, never from the request). `test/oauth-pages.node.test.ts`
+adds 16 rendering tests (escaping, signed-query pass-through, CSP nonce, no inline handlers, no web storage).
+
+Re-verified on 2026-12-09 with a local `pgvector/pgvector:pg17` container: `npm run test:node` **18 files / 174
+tests passed**, `npm run typecheck` and `npm run build` passed, and the redeployed Worker
+(`ae6eaa92-83d4-46af-a12c-586ffff0a344`) now returns **200** `text/html` for `/sign-in`, `/sign-up`,
+`/select-company` and `/consent`, while `/mcp` still answers **401** without a token.
 
 ## Blocked / learner actions (not claimed)
 
