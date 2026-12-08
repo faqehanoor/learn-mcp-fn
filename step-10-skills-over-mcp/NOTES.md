@@ -19,6 +19,14 @@ The Skills over MCP extension is still rolling out to clients (see the
 `strict: false`, so a client without support simply doesn't list skills while the rest of the server keeps
 working. The project-defence video (a Step 10 milestone) is not recorded.
 
+## Client support (tested 2026-12-09)
+
+In ChatGPT's custom connector, the Step 10 server's normal tools are exposed (`list_orders`,
+`get_sales_summary`, ...) but the Skills extension methods (`skills/list`, `skills/get`, `resources/read`)
+are not, so skills could not be exercised there. That is the expected `strict:false` fallback - the rest of
+the server keeps working. The skills behaviour itself is covered by the Node suite (`test/skills.node.test.ts`).
+Claude support has not been tested yet.
+
 ## Deployment record
 
 - **Worker:** `learn-mcp-step-10` -> `https://learn-mcp-step-10.faqehanoor022.workers.dev`
