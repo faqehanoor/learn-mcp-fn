@@ -60,8 +60,9 @@ fixed it.
 - `/sign-in`, `/sign-up`, `/select-company`, `/consent` -> **200** `text/html` with a nonce-based CSP; the
   sign-in page links to `/sign-up`, and the sign-up form posts to `/api/auth/sign-up/email` (the personal
   company is created by the same hook that runs on first sign-in).
-- Dynamic client registration is **403** by design (this server uses Client ID Metadata Documents), and
-  `oauthClient` in D1 is still empty - no MCP client has connected to Step 06 yet.
+- Dynamic client registration is **403** by design (this server uses Client ID Metadata Documents). On
+  2026-12-09 the ChatGPT connector completed the OAuth flow and called every tool
+  (`evidence/client-test-chatgpt-2026-12-09.md`).
 
 ### Neon branch and roles (read-only audit with the owner connection)
 
@@ -90,10 +91,10 @@ no policy.
 
 ## Tests and evidence (2026-12-09)
 
-- `npm test` (`vitest run --config vitest.node.config.ts`): **16 files, 150 tests, 0 failed, 0 skipped**
+- `npm test` (`vitest run --config vitest.node.config.ts`): **16 files, 151 tests, 0 failed, 0 skipped**
   against a disposable PostgreSQL 17 in Docker (`TEST_ADMIN_DATABASE_URL`). This is the earlier 127 plus
-  the OAuth page tests (sign-in, sign-up, company picker and consent). Evidence:
-  `evidence/tests-node-2026-12-09.txt`.
+  the OAuth page tests (sign-in, sign-up, company picker and consent) and one test that every tool's
+  text block repeats its data. Evidence: `evidence/tests-node-2026-12-09.txt`.
 - `npm run typecheck` (`wrangler types && tsc`, strict): **passed**.
 - `npm run build` (Vite + Cloudflare plugin): **passed**; `wrangler deploy`: **passed**.
 - `npm run test:workers` (Cloudflare/Miniflare pool): **fails to start in this environment** on a
@@ -192,6 +193,12 @@ flowchart LR
 
 No tool takes a company or user id. `org_id` comes from the verified token, and Zod `.strict()` rejects
 extra keys.
+
+Every success result repeats its data inside the text block (compact JSON) as well as in
+`structuredContent`. The MCP guidance is a short text summary beside structured content, but ChatGPT's
+connector shows the model only the text block and drops `structuredContent`, so a summary-only text made
+`list_orders` look empty there (the model saw "2 order(s)" and no ids or cursor). Claude reads both. The
+text now carries the full result, so paging and quoting work in either client.
 
 ## Security decisions
 

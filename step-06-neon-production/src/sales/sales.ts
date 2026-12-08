@@ -541,6 +541,19 @@ function asSource(source: ToolDbSource): { db?: SqlClient; connect?: ConnectionF
 /** Uniform error result: clear + recoverable; NEVER includes row data, SQL, secrets, or which tenant exists. */
 function toolError(text: string) { return { content: [{ type: "text" as const, text }], isError: true as const }; }
 
+/**
+ * Success result that works in every client.
+ * MCP says to return structured content beside a short text summary, but ChatGPT's connector only hands the
+ * model the text block and silently drops `structuredContent` (Claude reads both). So the text repeats the
+ * data as compact JSON: a model in either client can page, quote ids and check totals without guessing.
+ */
+function toolResult(summary: string, data: unknown) {
+  return {
+    content: [{ type: "text" as const, text: `${summary}\n\n${JSON.stringify(data)}` }],
+    structuredContent: data as Record<string, unknown>,
+  };
+}
+
 // org_id is taken from the VERIFIED caller; NO organization/user IDs are accepted as tool input.
 export function registerSalesTools(server: McpServer, source: ToolDbSource, caller: SalesCaller): void {
   const orgId = caller.orgId; // from verified token only
@@ -555,7 +568,8 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
   }, async ({ includeStaging }) => {
     try {
       const result = await forTenant(ctx(), (db) => describeSchema(db, orgId, includeStaging));
-      return { content: [{ type: "text" as const, text: `Described ${result.tables.length} table(s).` }], structuredContent: result as unknown as Record<string, unknown> };
+      const names = result.tables.map((t: { table: string }) => t.table).join(", ");
+      return toolResult(`Described ${result.tables.length} table(s): ${names}.`, result);
     } catch { return toolError("Could not describe schema. Retry later."); }
   });
 
@@ -571,7 +585,7 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
   }, async (args) => {
     try {
       const result = await forTenant(ctx(), (db) => answerBusinessQuestion(db, orgId, args as QuestionInput));
-      return { content: [{ type: "text" as const, text: `Answered ${result.question}.` }], structuredContent: result as unknown as Record<string, unknown> };
+      return toolResult(`Answered ${result.question}: ${result.rows.length} row(s).`, result);
     } catch { return toolError("Could not answer question. Retry later."); }
   });
 
@@ -583,7 +597,7 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
   }, async ({ comparison }) => {
     try {
       const result = await forTenant(ctx(), (db) => compareDesigns(db, orgId, comparison));
-      return { content: [{ type: "text" as const, text: result.finding }], structuredContent: result as unknown as Record<string, unknown> };
+      return toolResult(result.finding, result);
     } catch { return toolError("Could not compare designs. Retry later."); }
   });
 
@@ -606,7 +620,8 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
           cursor: args.cursor,
         }),
       );
-      return { content: [{ type: "text" as const, text: `${result.orders.length} order(s)${result.next_cursor ? "; more available (use next_cursor)" : ""}.` }], structuredContent: result };
+      const summary = `${result.orders.length} order(s)${result.next_cursor ? ", more available: pass next_cursor as cursor for the next page" : ", no more pages"}.`;
+      return toolResult(summary, result);
     } catch (e) {
       if (e instanceof InvalidCursorError) return toolError(e.message);
       return toolError("Could not list orders. Retry later.");
@@ -624,7 +639,8 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
       const result = await forTenant(ctx(), (db) =>
         getSalesSummary(db, orgId, { groupBy: args.group_by, from: args.from, to: args.to, limit: args.limit ?? 100 }),
       );
-      return { content: [{ type: "text" as const, text: `Summary by ${result.group_by}: ${result.groups.length} group(s).` }], structuredContent: result };
+      const summary = `Summary by ${result.group_by}: ${result.groups.length} group(s); totals ${result.totals.orders} orders, ${result.totals.units} units, revenue ${result.totals.revenue}.`;
+      return toolResult(summary, result);
     } catch { return toolError("Could not compute sales summary. Retry later."); }
   });
 
@@ -644,7 +660,8 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
           items: args.items.map((l) => ({ productId: l.product_id, quantity: l.quantity })),
         }),
       );
-      return { content: [{ type: "text" as const, text: `Created order ${result.order_id} (${result.line_count} line(s), total ${result.order_total}).` }], structuredContent: result };
+      const summary = `Created order ${result.order_id} (${result.line_count} line(s), total ${result.order_total}).`;
+      return toolResult(summary, result);
     } catch (e) {
       if (e instanceof OrderValidationError) return toolError(`${e.field}: ${e.message}`); // recoverable; no row data
       return toolError("Could not create order; no changes were made. Retry later."); // nothing persisted (rollback)

@@ -74,6 +74,28 @@ d("MCP server integration", () => {
     expect(sc).toHaveProperty("next_cursor");
   });
 
+  it("repeats each result in the text block, because ChatGPT's connector ignores structuredContent", async () => {
+    const listed = await call("list_orders", { limit: 1 });
+    const listText = listed.content?.[0]?.text ?? "";
+    const firstOrder = listed.structuredContent.orders[0];
+    expect(listText).toContain(firstOrder.order_id);
+    expect(listText).toContain("next_cursor");
+    expect(listText).toContain(String(firstOrder.order_total));
+
+    const summary = await call("get_sales_summary", { group_by: "product" });
+    const summaryText = summary.content?.[0]?.text ?? "";
+    expect(summaryText).toContain("totals");
+    expect(summaryText).toContain(summary.structuredContent.groups[0].key);
+
+    const schema = await call("describe_schema", { includeStaging: true });
+    expect(schema.content?.[0]?.text ?? "").toContain("order_items");
+
+    const created = await call("create_order", { customer_id: "cust-1", items: [{ product_id: "prod-1", quantity: 1 }] });
+    const createdText = created.content?.[0]?.text ?? "";
+    expect(createdText).toContain(created.structuredContent.order_id);
+    expect(createdText).toContain(String(created.structuredContent.order_total));
+  });
+
   it("calls get_sales_summary", async () => {
     const res = await call("get_sales_summary", { group_by: "month" });
     expect(res.isError).not.toBe(true);
