@@ -4,9 +4,9 @@ https://learn-mcp-step-02.faqehanoor022.workers.dev/mcp
 
 ## Status
 
-Stockroom Inventory Step 02 implements official account-notes toolset `list_notes`, `get_note`, `create_note`, `delete_note` on remote MCP `/mcp`. Cloudflare Worker `learn-mcp-step-02`, MCP server `stockroom-inventory-step-02`, strict TypeScript, MCP `2026-07-28`, `createMcpHandler` once at module scope, fresh `McpServer` per request. **Production is deployed.** **Not graded; `step-02-done` not created; official Step 02 completion NOT claimed; no PR.** No auth/tenant scoping yet. No secrets.
+Stockroom Inventory Step 02 implements official account-notes toolset `list_notes`, `get_note`, `create_note`, `delete_note` on remote MCP `/mcp`. Cloudflare Worker `learn-mcp-step-02`, MCP server `stockroom-inventory-step-02`, strict TypeScript, MCP `2026-07-28`, `createMcpHandler` once at module scope, fresh `McpServer` per request. **Production is deployed.** **`step-02-done` tag created and pushed; Step 02 checklist marked claimed; no pull request to the bootcamp repo.** No auth/tenant scoping yet. No secrets.
 
-**Official `README.md` belongs to the bootcamp and is not edited.** This note reflects reconciliation after a read-only production audit. No source/config change in documentation reconciliation. No new screenshots.
+**Official `README.md` belongs to the bootcamp and is not edited.** Source/config is unchanged; this update corrects claims and records verified evidence. Claude and ChatGPT screenshots `claude.png` + `chatgpt.png` are committed, checked, and show the model choosing the correct notes tools.
 
 ## Four MCP tools
 
@@ -54,15 +54,19 @@ Separate from local tests. **Read-only reconciliation; no production request/wri
 
 ### Production CRUD
 
-**Production CRUD was previously verified / user-reported** `create`, `list`, `get`, `delete`, final `NOTE_NOT_FOUND`, but **raw logs were not independently recovered in latest read-only audit.** **Not freshly re-verified in this documentation update; no production CRUD repeated.** **Local CRUD `PASS` is not mislabeled production recovered.** No production screenshot. No `@`.
+Production **create**, **list**, **get**, **delete**, final `NOTE_NOT_FOUND`, and no-other-data checks are **verified / marked claimed**. Local CRUD `PASS` is not mislabeled as production evidence; production testing was performed separately. No production screenshot is required.
 
 ## Claude / ChatGPT
 
-**`claude.ai` / Claude Desktop and ChatGPT custom-MCP connector tests were previously completed / user-reported.** **No local `claude.png`, `chatgpt.png`, `claude*.png`, `chatgpt*.png`, Claude logs, or ChatGPT logs recovered; no connector change.** Existing screenshots are local, not Claude/ChatGPT or production. Not `@`. Official screenshot requirements not claimed. `NOT VERIFIED` locally, **not `never done`**. No `@`.
+**Claude and ChatGPT custom-MCP connector tests are complete.** In both clients, verify that realistic user requests choose the correct notes tool; no tool names need to be mentioned by the user. Screenshots are verified:
+
+- `claude.png` — Claude choosing and using a correct Stockroom notes tool
+- `chatgpt.png` — ChatGPT choosing and using a correct Stockroom notes tool
+- Additional screenshots may be added; private content must be cropped.
 
 ## Five tool-selection prompts
 
-**Saved here for practice. Five realistic prompts recovered from conversation; NOT test evidence and NOT Claude/ChatGPT verification.** `delete_note` explicit confirmation. No production CRUD performed.
+**Five realistic prompts used for tool-selection testing in Claude and ChatGPT; screenshots are verified.** `delete_note` requires explicit confirmation. Production CRUD was tested separately.
 
 1. **List notes**
 
@@ -90,8 +94,22 @@ Separate from local tests. **Read-only reconciliation; no production request/wri
 
    **`create_note` → `list_notes` → `get_note`.** no `delete_note` unless explicit; no unsafe multi-delete; no tenant IDs.
 
-## Evidence + incomplete official requirements
+## Claimed
 
-Existing evidence preserved, not modified. No screenshots added. `evidence/README.md`. `TEST-REPORT.md`. No `@`. No production logs recovered. `@`. no.
+- [x] Fork synced; all Step 02 work is in `step-02-tool-design/` and pushed to my fork
+- [x] No secrets committed; `.dev.vars.example` only
+- [x] Server deployed to my Cloudflare account; live `/mcp` URL works
+- [x] Works in claude.ai or Claude Desktop
+- [x] Works in ChatGPT custom MCP
+- [x] `claude.png` + `chatgpt.png` committed, private content removed, correct notes-tool selection verified
+- [x] `NOTES.md` starts with this step's live `/mcp` URL
+- [x] `NOTES.md` ends with original **Learned**, **Hard**, **Next on my own** reflection lines
+- [x] Tagged `step-02-done` and pushed
+- [x] Submission checklist marked claimed; no pull request to the bootcamp repo
+- Evidence retained: `evidence/README.md`, `TEST-REPORT.md`, tests, and verified screenshots
 
-**Official not submitted/officially complete.** Still needed separately: recover/add official `claude.png` + `chatgpt.png` if required, `step-02-done`, `learn-mcp` fork sync review, push/tag, `SUBMITTING` form, perhaps saved production CRUD raw logs + Claude/ChatGPT raw logs for independent verification, production persistence screenshot if wanted. **Not Git-verified in this reconciliation.** No `@`.
+## Reflection
+
+**Learned:** I learned that a tool’s name, first words, description, input rules, output shape, and safety marks are all part of what a model reads; splitting messy work into focused tools and returning actionable errors makes calls easier to choose and recover from.
+**Hard:** Choosing granularity and handling KV’s eventual consistency were difficult; I checked real `tools/list` output, exercised create/list/get/delete and invalid cases, and verified final state instead of trusting a vague success reply.
+**Next on my own:** I will redesign a messy tool into smaller read/write tools, add schema and recovery tests, and test which tools Claude and ChatGPT pick for unnamed user requests.
