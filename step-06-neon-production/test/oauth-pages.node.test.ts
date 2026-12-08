@@ -7,6 +7,7 @@ import {
   renderConsentPage,
   renderSelectCompanyPage,
   renderSignInPage,
+  renderSignUpPage,
 } from "../src/auth/pages.js";
 
 const NONCE = "testnonce123";
@@ -61,6 +62,11 @@ describe("security headers + CSP", () => {
 describe("GET /sign-in page", () => {
   const html = renderSignInPage({ oauthQuery: "client_id=abc&sig=SIG&scope=openid", nonce: NONCE });
 
+  it("links to the sign-up page and keeps the signed query", () => {
+    expect(html).toContain('href="/sign-up?client_id=abc&amp;sig=SIG&amp;scope=openid"');
+    expect(renderSignInPage({ oauthQuery: "", nonce: NONCE })).toContain('href="/sign-up"');
+  });
+
   it("returns an accessible form posting to Better Auth email endpoint, no 404 content", () => {
     expect(html).toContain("<!doctype html>");
     expect(html).toContain('<form id="signin"');
@@ -99,6 +105,39 @@ describe("GET /sign-in page", () => {
 
   it("neutralizes HTML injection in signed oauth_query value", () => {
     const evil = renderSignInPage({ oauthQuery: `"><img src=x onerror=alert(1)>&sig=SIG`, nonce: NONCE });
+    expect(evil).not.toContain(`"><img src=x onerror=alert(1)>`);
+    expect(evil).toContain("&quot;&gt;");
+  });
+});
+
+describe("GET /sign-up page", () => {
+  const html = renderSignUpPage({ oauthQuery: "client_id=abc&sig=SIG", nonce: NONCE });
+
+  it("renders an accessible create-account form posting to Better Auth", () => {
+    expect(html).toContain("<!doctype html>");
+    expect(html).toContain('<form id="signup"');
+    expect(html).toContain('label for="name"');
+    expect(html).toContain('autocomplete="new-password"');
+    expect(html).toContain('minlength="12"');
+    expect(html).toContain("/api/auth/sign-up/email");
+    expect(html).not.toContain("Not Found");
+  });
+
+  it("resumes a pending authorization through the company picker after sign-up", () => {
+    expect(html).toContain('name="oauth_query"');
+    expect(html).toContain('safeAssign("/select-company?"+oq)');
+    expect(renderSignUpPage({ oauthQuery: "", nonce: NONCE })).toContain("Account created. You can sign in now.");
+  });
+
+  it("links back to sign in and uses only a nonce", () => {
+    expect(html).toContain('href="/sign-in?client_id=abc&amp;sig=SIG"');
+    expect(html).toContain(`<script nonce="${NONCE}">`);
+    expect(html).not.toMatch(/on(click|submit|error|load)=/i);
+    expect(html).not.toContain("localStorage");
+  });
+
+  it("neutralizes HTML injection in oauth_query and the back link", () => {
+    const evil = renderSignUpPage({ oauthQuery: `"><img src=x onerror=alert(1)>`, nonce: NONCE });
     expect(evil).not.toContain(`"><img src=x onerror=alert(1)>`);
     expect(evil).toContain("&quot;&gt;");
   });

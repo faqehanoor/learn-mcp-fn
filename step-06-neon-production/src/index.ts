@@ -9,7 +9,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createAuth, getBaseURL, type AuthEnv } from "./auth/auth.js";
 import { callerFrom, resolveCaller, toAuthInfo, type AccessTokenClaims, type Caller } from "./auth/caller.js";
-import { htmlResponse, newNonce, rawSignedOauthQuery, renderConsentPage, renderSelectCompanyPage, renderSignInPage } from "./auth/pages.js";
+import { htmlResponse, newNonce, rawSignedOauthQuery, renderConsentPage, renderSelectCompanyPage, renderSignInPage, renderSignUpPage } from "./auth/pages.js";
 import { registerListCompanyMembers } from "./tools/list-company-members.js";
 import { registerSalesTools } from "./sales/sales.js";
 import { connectHyperdrive, type HyperdriveLike } from "./sales/db.js";
@@ -73,12 +73,13 @@ export default {
 
     const p = url.pathname;
 
-    // Minimal OAuth frontend: serve HTML ONLY for these three GET routes.
+    // Minimal OAuth frontend: serve HTML ONLY for these GET routes.
     // API/page requests are never mixed: /api/auth/* + /oauth2/* still go to Better Auth.
-    if (request.method === "GET" && (p === "/sign-in" || p === "/select-company" || p === "/consent")) {
+    if (request.method === "GET" && (p === "/sign-in" || p === "/sign-up" || p === "/select-company" || p === "/consent")) {
       const nonce = newNonce();
       const oauthQuery = rawSignedOauthQuery(url); // verbatim signed query; provider verifies server-side
       if (p === "/sign-in") return htmlResponse(renderSignInPage({ oauthQuery, nonce }), nonce);
+      if (p === "/sign-up") return htmlResponse(renderSignUpPage({ oauthQuery, nonce }), nonce);
       if (p === "/select-company") return htmlResponse(renderSelectCompanyPage({ oauthQuery, nonce }), nonce);
       // /consent: read validated context server-side; never trust client scope descriptions / redirect URLs.
       const clientId = url.searchParams.get("client_id") ?? "";

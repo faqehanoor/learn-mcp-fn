@@ -7,6 +7,7 @@
 
 const AUTH_BASE = "/api/auth";
 const API_SIGN_IN_EMAIL = `${AUTH_BASE}/sign-in/email`;
+const API_SIGN_UP_EMAIL = `${AUTH_BASE}/sign-up/email`;
 const API_ORG_LIST = `${AUTH_BASE}/organization/list`;
 const API_ORG_SET_ACTIVE = `${AUTH_BASE}/organization/set-active`;
 const API_OAUTH_CONTINUE = `${AUTH_BASE}/oauth2/continue`;
@@ -137,6 +138,8 @@ export interface SignInPageInput {
 
 export function renderSignInPage({ oauthQuery, nonce }: SignInPageInput): string {
   const hidden = oauthQuery ? `<input type="hidden" name="oauth_query" id="oauth_query" value="${escapeHtml(oauthQuery)}">` : "";
+  // Carry the provider's signed query into the sign-up page so a new account can resume the same authorization.
+  const signUpHref = oauthQuery ? `/sign-up?${escapeHtml(oauthQuery)}` : "/sign-up";
   const body = `
 <h1>Sign in</h1>
 <p class="sub">Sign in to authorize this application. Your session stays in a secure, same-origin cookie.</p>
@@ -150,7 +153,8 @@ export function renderSignInPage({ oauthQuery, nonce }: SignInPageInput): string
 ${hidden}
 <div id="err" class="err" role="alert" hidden></div>
 <div id="status" class="ok" role="status" aria-live="polite"></div>
-<noscript><p class="err">JavaScript is required to complete this sign-in. Enable it and retry.</p></noscript>`;
+<noscript><p class="err">JavaScript is required to complete this sign-in. Enable it and retry.</p></noscript>
+<p class="sub">New here? <a href="${signUpHref}">Create an account</a></p>`;
   const script = `${CLIENT_PRELUDE}
 (function(){
   var form=$("signin");var hidden=$("oauth_query");var status=$("status");
@@ -178,6 +182,48 @@ ${hidden}
 export interface SelectCompanyPageInput {
   oauthQuery: string;
   nonce: string;
+}
+
+export function renderSignUpPage({ oauthQuery, nonce }: SignInPageInput): string {
+  const hidden = oauthQuery ? `<input type="hidden" name="oauth_query" id="oauth_query" value="${escapeHtml(oauthQuery)}">` : "";
+  const signInHref = oauthQuery ? `/sign-in?${escapeHtml(oauthQuery)}` : "/sign-in";
+  const body = `
+<h1>Create account</h1>
+<p class="sub">Create an account with an email and password. Your first sign-in gives you a personal company; a company admin can add you to theirs.</p>
+<form id="signup" novalidate>
+  <label for="name">Name</label>
+  <input id="name" name="name" type="text" autocomplete="name" required maxlength="100">
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="username" required inputmode="email" autocapitalize="none" spellcheck="false">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12">
+  <button class="primary" id="submit" type="submit">Create account</button>
+</form>
+${hidden}
+<div id="err" class="err" role="alert" hidden></div>
+<div id="status" class="ok" role="status" aria-live="polite"></div>
+<noscript><p class="err">JavaScript is required to create an account. Enable it and retry.</p></noscript>
+<p class="sub">Already have an account? <a href="${signInHref}">Sign in</a></p>`;
+  const script = `${CLIENT_PRELUDE}
+(function(){
+  var form=$("signup");var status=$("status");
+  form.addEventListener("submit",async function(ev){
+    ev.preventDefault();clearError();
+    var name=$("name").value.trim();var email=$("email").value.trim();var password=$("password").value;
+    if(!name||!email||!password){showError("Enter your name, email and password.");return;}
+    if(password.length<12){showError("Password must be at least 12 characters.");return;}
+    setBusy(true);if(status)status.textContent="Creating account…";
+    try{
+      await postJson(${JSON.stringify(API_SIGN_UP_EMAIL)},{name:name,email:email,password:password});
+      // Sign-up sets a session cookie, so a pending authorization can continue straight to the company picker.
+      var oq=$("oauth_query")?$("oauth_query").value:"";
+      if(oq){if(status)status.textContent="Continuing…";safeAssign("/select-company?"+oq);return;}
+      if(status)status.textContent="Account created. You can sign in now.";
+      form.reset();setBusy(false);
+    }catch(err){showError((err&&err.message)?err.message:"Could not create the account. Try again.");if(status)status.textContent="";setBusy(false);}
+  });
+})();`;
+  return pageShell("Create account", nonce, body, script);
 }
 
 export function renderSelectCompanyPage({ oauthQuery, nonce }: SelectCompanyPageInput): string {

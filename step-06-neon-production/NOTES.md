@@ -3,7 +3,7 @@ https://learn-mcp-step-06.faqehanoor022.workers.dev/mcp
 # Step 06 - Production data tools: Hyperdrive, writes and row-level security
 
 **Live `/mcp` URL:** `https://learn-mcp-step-06.faqehanoor022.workers.dev/mcp`
-**Worker:** `learn-mcp-step-06` (Cloudflare Workers), current version `7ecd4d56-a4ff-4e30-81cb-e549bc04fb2c`
+**Worker:** `learn-mcp-step-06` (Cloudflare Workers), current version `9b1adfb9-1d4e-441e-8d71-44f3d079d0c7`
 **Server:** `stockroom-inventory-step-06` v`0.0.0`
 **Auth database:** Cloudflare D1 `learn-mcp-step-06-auth` (`AUTH_DB`), migrations `0001`-`0002`
 **Business database:** Neon Postgres, branch `step-06` (dev branch `step-06-dev`), migrations `db/migrations/0001`-`0007`
@@ -30,8 +30,8 @@ Step 05 read business data straight from Neon. Step 06 makes that connection pro
 - **Write tools.** `create_order` validates the customer and products inside the caller's company and
   inserts the order plus its lines in one all-or-nothing transaction, copying today's `unit_price` as the
   price snapshot. `list_orders` adds keyset cursor pagination, and `get_sales_summary` adds grouped totals.
-- **The OAuth frontend pages** (`/sign-in`, `/select-company`, `/consent`) are served by this Worker, so a
-  person can actually complete the OAuth flow from Claude or ChatGPT.
+- **The OAuth frontend pages** (`/sign-in`, `/sign-up`, `/select-company`, `/consent`) are served by this Worker,
+  so a person can create an account and actually complete the OAuth flow from Claude or ChatGPT.
 
 ### The OAuth pages were the real bug in this step
 
@@ -41,9 +41,12 @@ was copied, that module was left behind and `src/index.ts` forwarded `/sign-in`,
 an empty `404` on the live server - the tools worked, but a new person could never sign in.
 
 The fix is the Step 05 pages module, copied into `src/auth/pages.ts` and wired in before the auth handler,
-with `test/oauth-pages.node.test.ts` (18 tests) covering escaping, the signed `oauth_query` pass-through,
-the CSP nonce and the three renderers. Verified live: all three paths now return `200 text/html`
-(`evidence/live-deployment-check-2026-12-09.md`).
+with `test/oauth-pages.node.test.ts` covering escaping, the signed `oauth_query` pass-through, the CSP
+nonce and the renderers. I also added the **create-account page** (`/sign-up`, the same one the later steps
+use), linked from the sign-in page and carrying the signed query, so a brand-new person can sign up and go
+straight on to the company picker. Verified live: all four page paths return `200 text/html`, and a
+throwaway sign-up created a user plus its personal company (the test account was deleted again, so the
+database is left empty for the real account).
 
 One deployment gotcha worth remembering: the Cloudflare Vite plugin writes `.wrangler/deploy/config.json`,
 so `wrangler deploy` uploads the **built** bundle from `dist/`, not `src/`. My first deploy after this fix
@@ -54,7 +57,9 @@ fixed it.
 
 - `GET /mcp` -> **401** with the protected-resource metadata; `/.well-known/oauth-protected-resource` and
   `/api/auth/.well-known/oauth-authorization-server` -> **200**.
-- `/sign-in`, `/select-company`, `/consent` -> **200** `text/html` with a nonce-based CSP.
+- `/sign-in`, `/sign-up`, `/select-company`, `/consent` -> **200** `text/html` with a nonce-based CSP; the
+  sign-in page links to `/sign-up`, and the sign-up form posts to `/api/auth/sign-up/email` (the personal
+  company is created by the same hook that runs on first sign-in).
 - Dynamic client registration is **403** by design (this server uses Client ID Metadata Documents), and
   `oauthClient` in D1 is still empty - no MCP client has connected to Step 06 yet.
 
@@ -85,9 +90,10 @@ no policy.
 
 ## Tests and evidence (2026-12-09)
 
-- `npm test` (`vitest run --config vitest.node.config.ts`): **16 files, 145 tests, 0 failed, 0 skipped**
+- `npm test` (`vitest run --config vitest.node.config.ts`): **16 files, 150 tests, 0 failed, 0 skipped**
   against a disposable PostgreSQL 17 in Docker (`TEST_ADMIN_DATABASE_URL`). This is the earlier 127 plus
-  the 18 new OAuth page tests. Evidence: `evidence/tests-node-2026-12-09.txt`.
+  the OAuth page tests (sign-in, sign-up, company picker and consent). Evidence:
+  `evidence/tests-node-2026-12-09.txt`.
 - `npm run typecheck` (`wrangler types && tsc`, strict): **passed**.
 - `npm run build` (Vite + Cloudflare plugin): **passed**; `wrangler deploy`: **passed**.
 - `npm run test:workers` (Cloudflare/Miniflare pool): **fails to start in this environment** on a
@@ -226,6 +232,8 @@ Tests: `test/planted-bugs.node.test.ts`, `test/query-check.node.test.ts`, `test/
 
 ## Still manual for this step
 
+- **Create your own account** at `https://learn-mcp-step-06.faqehanoor022.workers.dev/sign-up` (the auth
+  database starts empty). Password minimum is 12 characters; the first account gets a personal company.
 - **Screenshots `claude.png` and `chatgpt.png`** showing paging through orders and creating an order in
   Claude and in ChatGPT. No client has connected to this deployment yet (`oauthClient` is empty), so these
   have to be taken after connecting the two clients. Nothing is claimed here until they exist.

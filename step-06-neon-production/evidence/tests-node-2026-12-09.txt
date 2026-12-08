@@ -6,13 +6,13 @@
 
 
  Test Files  16 passed (16)
-      Tests  145 passed (145)
-   Start at  01:09:31
-   Duration  23.52s (transform 646ms, setup 606ms, import 6.59s, tests 4.99s, environment 5ms)
+      Tests  150 passed (150)
+   Start at  01:24:40
+   Duration  27.67s (transform 607ms, setup 533ms, import 7.24s, tests 7.96s, environment 5ms)
 
 Notes (honest record):
 - Admin Postgres: a disposable Docker container `step06-test-pg` (postgres:17) on 127.0.0.1:55432,
   reachable through the harness default TEST_ADMIN_DATABASE_URL. No production or Neon database was used.
-- 145 = the previous 127 database/logic tests + 18 new OAuth page tests in test/oauth-pages.node.test.ts
-  (the pages module added on 2026-12-09 so sign-in, company selection and consent render again).
+- 150 = the original 127 database/logic tests + the OAuth page tests (sign-in, sign-up, company picker,
+  consent, escaping, CSP nonce) in test/oauth-pages.node.test.ts.
 - 0 skipped, 0 failed.
