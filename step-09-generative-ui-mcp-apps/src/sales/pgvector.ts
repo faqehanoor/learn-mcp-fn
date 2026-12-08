@@ -6,6 +6,7 @@ import { isAdminRole } from "../tenant/tenant.js";
 import type { TenantContext } from "../tenant/tenant.js";
 import type { TenantRouter } from "../tenant/router.js";
 import { embed, splitPassages, toVectorLiteral, type AiLike } from "./embed.js";
+import { EMBEDDING_DIMS } from "./embed.js";
 
 export const SIMILARITY_THRESHOLD = 0.3; // tuned; below -> abstain. NOTES records chosen threshold.
 export const MAX_DOCUMENT_CHARS = 200_000;
@@ -17,6 +18,18 @@ export const SearchSalesPolicyOutput = z.object({ passages: z.array(CitedPassage
 
 export const FindProductsInput = z.object({ query: z.string().min(1).max(2000).describe("Find products by meaning from their descriptions.") }).strict();
 export const FindProductsOutput = z.object({ products: z.array(z.object({ product_id: z.string(), name: z.string(), description: z.string().nullable(), similarity: z.number() }).strict()) }).strict();
+
+export const SetProductDescriptionInput = z.object({
+  product_id: z.string().trim().min(1).max(200).describe("Existing product in THIS company to describe."),
+  description: z.string().trim().min(1).max(2000).describe("Truthful plain-language product description; no invented attributes."),
+}).strict();
+export const SetProductDescriptionOutput = z.object({ product_id: z.string(), description_updated: z.literal(true), embedding_updated: z.literal(true) }).strict();
+
+export function assertValidEmbedding(vec: unknown): asserts vec is number[] {
+  if (!Array.isArray(vec) || vec.length !== EMBEDDING_DIMS || vec.some((n) => typeof n !== "number" || !Number.isFinite(n))) {
+    throw new Error(`embedding must contain exactly ${EMBEDDING_DIMS} finite numbers.`);
+  }
+}
 
 export const AddPolicyDocumentInput = z.object({
   document_id: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/i),
@@ -84,6 +97,39 @@ export function registerVectorTools(server: McpServer, router: TenantRouter, cal
       });
       return ok({ products }, `${products.length} product(s).`);
     } catch { return err("Could not find products."); }
+  });
+
+  server.registerTool("set_product_description", {
+    title: "Set product description + embedding",
+    description:
+      "ADMIN ONLY. Set a truthful description on an EXISTING product in THIS company and generate/store its 1,024-dimensional `@cf/baai/bge-m3` embedding. " +
+      "Replaces only `description` + `description_embedding`; product identity, price, category and tenant cannot be changed. No invented attributes.",
+    inputSchema: SetProductDescriptionInput, outputSchema: SetProductDescriptionOutput, annotations: ADMIN_WRITE,
+  }, async (args) => {
+    try {
+      if (!(await adminCheck(caller))) return err("FORBIDDEN: admin role required.");
+      const productId = args.product_id.trim();
+      const description = args.description.trim();
+      if (!productId || !description) return err("product_id and description must not be empty.");
+      return await router.forTenant(caller, async (db) => {
+        const existing = await db.query(
+          `SELECT product_id FROM products WHERE product_id=$1 AND org_id=$2 FOR UPDATE`,
+          [productId, orgId],
+        );
+        if (existing.rowCount !== 1) return err("Product not found in your company.");
+        const vec = await embed(ai, description, { test: !ai });
+        assertValidEmbedding(vec);
+        const vectorLiteral = toVectorLiteral(vec);
+        const updated = await db.query(
+          `UPDATE products SET description=$1, description_embedding=$2::vector
+            WHERE product_id=$3 AND org_id=$4
+            RETURNING product_id`,
+          [description, vectorLiteral, productId, orgId],
+        );
+        if (updated.rowCount !== 1) return err("Product not found in your company.");
+        return ok({ product_id: productId, description_updated: true, embedding_updated: true }, `Product description + embedding updated: ${productId}.`);
+      });
+    } catch { return err("Could not set product description; no changes were made."); }
   });
 
   server.registerTool("add_policy_document", {

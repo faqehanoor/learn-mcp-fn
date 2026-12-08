@@ -16,6 +16,16 @@ import type { AiLike } from "./sales/embed.js";
 import { registerWidgets } from "./widgets.js";
 import { createTenantRouter, type RouterEnv } from "./tenant/router.js";
 import type { HyperdriveLike } from "./sales/db.js";
+import { htmlResponse, newNonce, rawSignedOauthQuery, renderConsentPage, renderSelectCompanyPage, renderSignInPage, renderSignUpPage } from "./auth/oauth-pages.js";
+
+// Read-only lookup of a registered OAuth client's display name from D1 (never trusts client-supplied names).
+async function lookupClientName(env: Step08Env, clientId: string): Promise<string | null> {
+  if (!clientId) return null;
+  try {
+    const row = await env.AUTH_DB.prepare(`SELECT name FROM oauthClient WHERE clientId = ?`).bind(clientId).first<{ name: string | null }>();
+    return row?.name ?? null;
+  } catch { return null; }
+}
 
 const SERVER_INFO = { name: "stockroom-inventory-step-09", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
@@ -72,6 +82,22 @@ export default {
     }
 
     const p = url.pathname;
+
+    // Minimal rendered OAuth frontend; raw signed query is preserved verbatim for Better Auth verification.
+    if (request.method === "GET" && (p === "/sign-in" || p === "/sign-up" || p === "/consent" || p === "/select-company")) {
+      const nonce = newNonce();
+      const oauthQuery = rawSignedOauthQuery(url);
+      if (p === "/sign-in") return htmlResponse(renderSignInPage({ oauthQuery, nonce }), nonce);
+      if (p === "/sign-up") return htmlResponse(renderSignUpPage({ oauthQuery, nonce }), nonce);
+      if (p === "/select-company") return htmlResponse(renderSelectCompanyPage({ oauthQuery, nonce }), nonce);
+      // /consent: read validated context server-side; never trust client-supplied scope descriptions.
+      const clientId = url.searchParams.get("client_id") ?? "";
+      const scopeParam = url.searchParams.get("scope") ?? "";
+      const scopes = scopeParam.split(" ").map((s) => s.trim()).filter((s) => s.length > 0);
+      const clientName = await lookupClientName(env, clientId);
+      return htmlResponse(renderConsentPage({ oauthQuery, nonce, clientId, clientName, scopes, hasScopeParam: url.searchParams.has("scope") }), nonce);
+    }
+
     if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/sign-in" || p === "/consent" || p === "/select-company") return auth.handler(request);
     return new Response("Not Found", { status: 404 });
   },

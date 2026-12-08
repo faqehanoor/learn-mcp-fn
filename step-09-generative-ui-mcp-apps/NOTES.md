@@ -4,7 +4,11 @@
 
 **Deployed 2026-12-07:** `https://learn-mcp-step-09.faqehanoor022.workers.dev/mcp`
 
-Verified unauthenticated: `GET /mcp` → **401** with `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp"`; that metadata → **200**; `/api/auth/ok` → **200**. `/sign-in` → **404** (that page was added in step 07, not step 09). Authenticated tool calls from Claude/ChatGPT are **not yet verified**; no screenshots yet.
+Verified unauthenticated: `GET /mcp` → **401** with `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp"`; that metadata → **200**; `/api/auth/ok` → **200**. `/sign-in`, `/sign-up`, `/consent`, `/select-company` → **200**. **Deployed version `0510e091-c30f-4928-ba22-3a81d99e21b0`; previous `e091c4b6-793b-4acc-9be7-fba94ae2e6c1`.**
+
+**Full OAuth + MCP (test DB; no secrets printed):** `GET /api/auth/oauth2/authorize` **200**→`/select-company`; rendered `/select-company` **200**; `membership_count=2`; `POST /api/auth/organization/set-active` **200**; `POST /api/auth/oauth2/continue` **200**→`/callback` existing consent; `code_received`, `state_match`, `error_present=false`; rendered `/consent` **200** + `POST /api/auth/oauth2/consent` **200** in Phase 1; `POST /api/auth/oauth2/token` **200** `access_token_received`, `refresh_token_received`; **JWT access token accepted by `/mcp`; `oauthAccessToken=0`, not persisted.** `oauthConsent=1`; `oauthRefreshToken=2`. `/mcp tools/list` **200**; `list_orders`, `get_sales_summary`, `create_order`; `create_order` once `order_id=ord_1fc2007e-4f40-4849-9cb7-605085cb594a`; order in `list_orders`. `ui://orders-table`, `ui://sales-chart`, `ui://order-form` listed+read. **Screenshots `claude.png`,`chatgpt.png`: not present; pending; no verification or private-content claim.**
+
+**Local:** typecheck/build/startup/dry-run PASS; `npm test`, `npm run test:node`; no `REPLACE_WITH_*`; **Postgres suites skipped 116 + test files 13**, Postgres `127.0.0.1:55432` unavailable. No commit/tag/push.
 
 Deployment record:
 - Worker `learn-mcp-step-09`; D1 `learn-mcp-step-09-auth` (`57c4d788-cbd5-4b54-a9b2-9cb00847c0a4`), auth migrations already applied remotely.
@@ -47,36 +51,37 @@ Current run, Windows PowerShell, `npm.cmd`. Exact results:
 ### On Windows use `npm.cmd`, not `npm`
 On this machine `npm` resolves to a no-op shim (`C:\WINDOWS\system32\npm`); `npm run`/`npm test` silently do nothing. Use `npm.cmd run ...`, `npm.cmd test`. Inside npm-run scripts, inner `npm run` still works because npm prepends its own bin. `npx wrangler ...` for wrangler subcommands. No secrets printed.
 
-## Deployment readiness (Phase 4, READ-ONLY; nothing created; stopped for approval)
+## Deployment readiness (current)
 
-- **Worker name** `learn-mcp-step-09`; `main` `src/index.ts`; **compatibility_date** `2026-12-03`; no `nodejs_compat` (on by default 2026-08-04); `observability` enabled.
-- **Cloudflare account:** active OAuth login; no production Step-09 resources provisioned here. Not creating anything.
-- **D1:** binding `AUTH_DB`, `learn-mcp-step-09-auth`, `migrations_dir` `migrations`; id **`REPLACE_WITH_YOUR_D1_DATABASE_ID`**; auth migrations NOT applied to a real D1. (D1 used only for Better Auth data.)
-- **Hyperdrive:** binding `HYPERDRIVE`, id **`REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID`**; **query caching OFF** (must verify on real config); Neon connector connection string held by Hyperdrive, **not** in Worker source; no connection string printed; **connector role `stockroom_connector` NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT; password set separately, not in source**; only migration owner uses `DATABASE_URL`, git-ignored. Worker reaches Neon only via Hyperdrive. **RLS FORCED on every business table; `USING`+`WITH CHECK org_id = current_setting('app.tenant_id',true)`; `app.tenant_id` per transaction `set_config(...,$1,true)`; `org_id` in every key/FK; no `TRUNCATE`; no `SECURITY DEFINER`; org from verified token; cross-tenant tests pass locally.**
-- **KV:** `SETTINGS_KV`, id **`REPLACE_WITH_YOUR_KV_NAMESPACE_ID`**; tenant-prefixed keys.
-- **AI:** `AI` binding (Workers AI `@cf/baai/bge-m3`, 1024-dim pgvector step-8; inherited). `WORKERS_AI_API_TOKEN`/`EMBEDDER` optional for step-8 tooling, not Step-09 widget rendering. `AI` binding warns it accesses remote resources in local Workers tests.
-- **Better Auth:** `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, optional `BETTER_AUTH_TRUSTED_ORIGINS`, plus any OAuth-provider values the real flow needs; secrets **not** in `wrangler.jsonc`; set via `wrangler secret put` **only after separate approval**; **none set here; names only; no values printed.** `BETTER_AUTH_URL` must match final Worker origin (`https://<worker>.<account>.workers.dev` or custom domain); `BETTER_AUTH_TRUSTED_ORIGINS` + OAuth redirect/origin consistency; `/mcp` `requireMcpAuth` resource; `getBaseURL`. 
-- **Neon:** isolated **Step-09 database/branch `step-09`** from step-8 branch; migrations `db/migrations/0001-0008`; `vector` extension; pgvector HNSW; **not** reuse Step-06/07 resources; **not created/applied here.**
-- **`wrangler check startup`:** PASS. **`wrangler deploy --dry-run`:** PASS. 
-- **Secret hygiene:** no secrets in source/NOTES; `.dev.vars.example` only committed; no `.dev.vars`; no printing.
+- No `REPLACE_WITH_*`; provisioned Step-09 bindings verified; query caching off; no migration changes.
+- D1 id `57c4d788-cbd5-4b54-a9b2-9cb00847c0a4`, Hyperdrive `cc5c80280bbc49f1b96157e8724ff756`, KV `488505040a5c464a9ca609af0590e77f`, `AI`, no Queue.
+- Neon branch `step-09`; migrations `0001`-`0008`; pgvector `0.8.7`. No new resource.
+- No secrets printed/committed/changed.
 
-### Exact blockers before real deploy (STOPPED for approval; Phase 5-7 NOT executed)
+## Test data (test DB only; nothing deleted; no passwords or tokens)
 
-1. `REPLACE_WITH_YOUR_D1_DATABASE_ID` not filled; D1 `learn-mcp-step-09-auth` not created; auth `migrations` not applied. (Approval required.)
-2. `REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID` not filled; Hyperdrive not created/configured; **query caching OFF not verified**; Neon connector string not set on Hyperdrive. (Approval required.)
-3. `REPLACE_WITH_YOUR_KV_NAMESPACE_ID` not filled; KV namespace not created. (Approval required.)
-4. `AI` binding provisioning on real account not verified. (Approval required.)
-5. Isolated Step-09 Neon database/branch `step-09` not created; migrations `0001-0008` not applied to it; `stockroom_connector` not verified NOBYPASSRLS / password not set; RLS not verified on real Neon. (Approval required.)
-6. `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, any OAuth secrets not set; final Worker origin unknown. (Approval required.)
-7. No live `/mcp`; no deployment version; no production write testing. (Approval required.)
+- **user** `qO1UuAb0cK9cABuz4J0NV3BS4gRtTvul`, test `stockroom-step09-test@example.com`, `Stockroom Step09 Test`.
+- **account** `n4rao5F2DjG8RsYfEgYoXYNgF2uqXmen`, `providerId=credential`, `accountId=qO1UuAb0cK9cABuz4J0NV3BS4gRtTvul`.
+- **member+org** `gs1eGdLJJ2ikK9H3HeFaF46vzbjn74af`, org `rUkS53JlCpan69juPh9vV6RPg1URliJT`, `Stockroom Step09 Test's company`, `admin`.
+- **member+org** `1tbvbx67l2RMIKLcTO3eQUsbS8uOTv8r`, org `1Yve8FtW1BP3EeYBKDDp3W7T2gGUWcX6`, `Stockroom Step09 Second`, `admin`.
+- **session** test rows in run; no token values.
+- **client** `step09-test-client`, `Stockroom Step09 Test Connector`, test `https://localhost:9999/callback`.
+- **oauthClientResource** `test-step09-client-resource`, resource `https://learn-mcp-step-09.faqehanoor022.workers.dev/mcp`.
+- **oauthConsent** `okPbtT0AolI4p4m5ttyztLb9S0axfoiw`.
+- **oauthRefreshToken** `Mfhz7h7DJIU5CtG1eXKw7hzhMDEF9y7K`, `LXcq3pqXD2P8rBsqdSjbGfftRQ95vEu7`.
+- **oauthAccessToken** none.
+- **Neon category** `test-step09-category`, name `TEST step09 category`.
+- **Neon customer** `test-step09-customer`, name `TEST step09 customer`.
+- **Neon product** `test-step09-product`, name `TEST step09 product`, `category_id=test-step09-category`.
+- **Neon order** `ord_1fc2007e-4f40-4849-9cb7-605085cb594a`, `customer_id=test-step09-customer`.
+- **Neon order_item** `order_id=ord_1fc2007e-4f40-4849-9cb7-605085cb594a`, `product_id=test-step09-product`, `line_no=1`.
 
-## Known blockers (not done; honest)
+## Known blockers (remaining)
 
-- **No live `/mcp`.** No Cloudflare deploy; placeholders above; no secrets set; no migrations applied; nothing verified against a live host. (Phase 5-7 need separate approval.)
-- **No real-host rendering proof.** Widget render + `callServerTool` + error states + light/dark + host messaging in **claude.ai / Claude Desktop / ChatGPT** not run; **no `claude.png` + `chatgpt.png`; no OrdersTable/SalesChart/OrderForm screenshots; no paging/error/tenant-isolation evidence; no push; no form submission; no defence.** Code complete + locally verified (typecheck/build/tests 148); committed and tagged `step-09-done` locally; Phase 8-9 need a live deploy + user interaction; NOT fabricated.
-- **Tenant isolation** implemented (org from verified token; RLS FORCED; server re-checks every tool a widget calls; `create_order` re-validates; no org/user input; cross-tenant tests pass with real Postgres); **end-to-end proof in a live host pending.** No production data writes during tests; `create_order` live testing only in an approved isolated test environment.
-- `test:workers` blocked on Windows sandbox (env, not step-9 code); official check `npm.cmd test`.
-- `DEPLOYMENT.md` does not exist in this step.
+1. `claude.png`, `chatgpt.png` not present; screenshots pending; no private-content claim.
+2. Real rendered-host `callServerTool`, error states, light/dark, host messaging not verified.
+3. Claude + ChatGPT verification + screenshots pending; no tag/push.
+4. Postgres suites skipped (116); Postgres `127.0.0.1:55432` unavailable.
 
 ## What I would do differently next time
 
@@ -86,6 +91,6 @@ See Reflection.
 
 - **What I learned:** MCP Apps `ui://` + `registerAppResource`, `_meta.ui.resourceUri`, React widgets as self-contained single-file bundles, `ontoolresult` + `structuredContent`, `callServerTool`, `isError`, host theming, server-side tenant re-check; and that Cloudflare Workers has no runtime filesystem (embed at build time).
 - **What was hard / how I got past it:** reading `widgets/dist/*.html` at runtime fails on workerd (`/bundle`); fixed by embedding built HTML into `src/widgets-html.gen.ts` at `build:widgets`. Widgets read `content[0].text` (a summary) instead of `structuredContent`; fixed `toolResultData`. Widgets weren't real React; rewrote with `react-dom/client`. On Windows, `npm` shim no-ops; use `npm.cmd`. Workers-pool tests are sandbox-flaky; rely on `npm.cmd test` + a direct workerd smoke test.
-- **What I'll learn next on my own:** verifying widget render + tool callbacks in claude.ai/ChatGPT on a live deploy; CSP; `cacheScope`; step 10. 
+- **What I'll learn next on my own:** verifying widget render + tool callbacks in claude.ai/ChatGPT on a live deploy; CSP; `cacheScope`; step 10.
 
 (Step 9 code complete + locally verified; tagged `step-09-done` locally. No deployment/screenshots/defence claimed. After separate approvals + real resources: `npm.cmd run deploy`, verify `/mcp`, capture genuine `claude.png` + `chatgpt.png`, update NOTES live URL + deployment version, then push the tag in GitHub Desktop with separate approval.)
