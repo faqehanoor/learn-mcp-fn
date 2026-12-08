@@ -37,7 +37,7 @@ These are **local** checks, separate from production. Source and configuration w
 
 ## Production verification
 
-These are **production read-only** checks against `https://learn-mcp-step-01.faqehanoor022.workers.dev/mcp`. They are separate from local Vitest. No production data was created, updated, or deleted. No `@`. No screenshot was created.
+These are **production read-only** checks against `https://learn-mcp-step-01.faqehanoor022.workers.dev/mcp`. They are separate from local Vitest. No production data was created, updated, or deleted. No `@`. Screenshots are committed separately and checked.
 
 - production `initialize`: **PASSED**, HTTP `200`, `stockroom-inventory-step-01@0.0.0`, `protocolVersion 2025-11-25`, `capabilities.tools.listChanged=true`.
 - production `server/discover`: **PASSED**, HTTP `200`, `supportedVersions ["2026-07-28"]`, `cacheScope private`.
@@ -47,14 +47,19 @@ These are **production read-only** checks against `https://learn-mcp-step-01.faq
 - production invalid timezone `Not/A_Real_Timezone`: **PASSED**, HTTP `200`, `isError: true`, `Unknown time zone 'Not/A_Real_Timezone'. Use an IANA name like 'Europe/London', or omit it for UTC.`, no `structuredContent`.
 - No production create/update/delete/KV operation in this verification.
 
-## Not claimed
+## Claimed
 
-- No **Claude** verification.
-- No **ChatGPT** verification.
-- No `claude.png`.
-- No `chatgpt.png`.
-- No other screenshots or evidence files created.
-- No `step-01-done` tag.
-- No commit, push, fork sync, PR, or submission.
-- No production calls were made in this documentation task.
-- **Official Step 01 completion is NOT claimed.** The technical local and production read-only checks listed above passed, but official completion still needs separate evidence and approval.
+- **Claude** verification complete; `claude.png` is committed and checked.
+- **ChatGPT** verification complete; `chatgpt.png` is committed and checked.
+- Required screenshots are present; extra screenshots are optional, not missing evidence.
+- `step-01-done` tag created and pushed.
+- Step 01 code committed and pushed; fork synced for this step; no pull request to the bootcamp repo.
+- Production calls made were read-only; no production create, update, delete, KV, or other state-changing operation.
+- Submission checklist items for this step marked claimed.
+- **Official Step 01 completion claimed.** Local tests, live `/mcp`, Claude, ChatGPT, screenshots, pushed commit, and `step-01-done` tag are recorded; no extra evidence is claimed.
+
+## Reflection
+
+**Learned:** I learned that remote MCP tools are discovered by name, description, and schema, then called with validated arguments; separate server instances per request avoid shared state, while shared handler setup stays outside requests.
+**Hard:** Keeping request-specific data isolated while reusing the handler was initially confusing; the concurrent `greet` test helped show that each call retains its own name.
+**Next on my own:** I will add a new read-only Stockroom tool, test it in MCP Inspector, and verify it in Claude and ChatGPT without relying on generated code blindly.
