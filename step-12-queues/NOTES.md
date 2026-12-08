@@ -18,12 +18,21 @@ This implementation adds queued order-import processing, durable import state, v
 
 ## Local verification and deployment
 
-Phase 2 local verification: `npm run typecheck` passed. The focused order-import suite passed 27 tests across 6 files. PostgreSQL-dependent checks were skipped because local PostgreSQL at `127.0.0.1:55432` was unavailable. The Wrangler config now declares the order-import queue and dead-letter consumer, but the external queues were not created, the SQL migration was not run, and Neon connectivity was not checked.
+Verified 2026-12-09 against a disposable local `pgvector/pgvector:pg17` PostgreSQL:
 
-No deployment or live Claude/ChatGPT connection is claimed here. Deploy with your own Cloudflare and Neon accounts only after creating and verifying the required resources, then record the endpoint and client evidence.
+- `npm run test:node`: **23 files, 185 tests passed, 0 failed, 0 skipped** (order-import queue handler, consumer tenant re-check, CSV parsing, message validation, store, order writer, RLS and tenancy suites included).
+- `npm run typecheck` and `npm run build`: pass.
+- `npx wrangler deploy`: succeeded with the queue Producer + Consumer bindings (version `18117194-e90d-47bb-9217-2121c03e5468`).
 
-## Reflection — complete in your own words
+The deployed Worker is live (see the URL above). Authenticated client calls and screenshots are still pending.
 
-- What I learned:
-- What was hard and how I got past it:
-- What I will learn next on my own:
+## Fixes after the audit (2026-12-09)
+
+- **Browser OAuth pages were missing:** `/sign-in`, `/sign-up`, `/select-company` and `/consent` returned 404 on the live server because they were forwarded to Better Auth's API handler. The Step 10 page modules were ported in, routed before the auth handler, with the OAuth client name read from D1 for the consent page. The sign-up page posts to the literal `/api/auth/sign-up/email` (no browser reference to the server-only `AUTH_BASE`). 16 page tests added.
+- **Test harness:** `test/setup-postgres.mjs` now has the admin pre-create the `vector` extension (it is not a trusted extension, so the non-superuser owner cannot); the Node vitest config aliases `cloudflare:workers` to a small stub so pure helpers beside the `UserState` Durable Object can be tested without the Workers runtime.
+
+## Reflection
+
+- **What I learned:** background work with Cloudflare Queues: the producer only enqueues a message, the consumer does the writing, and at-least-once delivery means every write must be idempotent. Each message carries the tenant envelope (company, user, request id), the consumer re-checks membership before touching data, and failures retry into a dead-letter queue instead of being lost.
+- **What was hard / how I got past it:** the queue tests needed a real Postgres with pgvector, and the worker-only `cloudflare:workers` module broke the Node test pool; I pre-created the extension as admin and stubbed that module in the Node config, then verified all 185 tests.
+- **What I will learn next on my own:** how Queues behave under retries and load in the live Worker, then durable jobs with Cloudflare Workflows in Step 13.

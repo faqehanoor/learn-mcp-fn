@@ -48,6 +48,20 @@ export async function setupTestDatabase() {
     await admin.end().catch(() => {});
   }
 
+  // The `vector` extension is NOT a "trusted" extension, so only a superuser can CREATE it. In production
+  // (Neon) the branch owner installs it; in this throwaway local cluster the admin provisions it once here so
+  // migration 0008's `CREATE EXTENSION IF NOT EXISTS vector` is a no-op. Test-infra only; no product behaviour.
+  {
+    const adminDb = new Client({ connectionString: new URL(`/${TEST_DB}`, ADMIN_URL).toString() });
+    adminDb.on("error", () => {});
+    await adminDb.connect();
+    try {
+      await adminDb.query(`CREATE EXTENSION IF NOT EXISTS vector`);
+    } finally {
+      await adminDb.end().catch(() => {});
+    }
+  }
+
   const ownerUrl = `postgresql://stockroom_owner:${OWNER_PASSWORD}@127.0.0.1:55432/${TEST_DB}`;
   const db = new Client({ connectionString: ownerUrl });
   db.on("error", () => {});
