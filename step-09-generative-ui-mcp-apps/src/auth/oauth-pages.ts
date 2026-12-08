@@ -159,14 +159,14 @@ ${hidden}
     ev.preventDefault();clearError();
     var email=$("email").value.trim();var password=$("password").value;
     if(!email||!password){showError("Enter your email and password.");return;}
-    setBusy(true);if(status)status.textContent="Signing in…";
+    setBusy(true);if(status)status.textContent="Signing inΓÇª";
     try{
       var body={email:email,password:password};
       var oq=hidden?hidden.value:"";
       if(oq)body.oauth_query=oq; // pass provider-signed query back; server verifies signature
       var data=await postJson(${JSON.stringify(API_SIGN_IN_EMAIL)},body);
       var url=continuation(data);
-      if(url){if(status)status.textContent="Continuing…";safeAssign(url);return;}
+      if(url){if(status)status.textContent="ContinuingΓÇª";safeAssign(url);return;}
       // Provider returned no OAuth continuation (e.g. no pending authorization). Session is set; allow retry.
       if(status)status.textContent="Signed in. No pending authorization to resume; you can close this window or retry.";
       setBusy(false);
@@ -196,7 +196,7 @@ ${hidden}`;
   var list=$("list");var status=$("status");var hidden=$("oauth_query");var retry=$("retry");
   function oq(){return hidden?hidden.value:"";}
   async function load(){
-    clearError();if(status)status.textContent="Loading companies…";list.textContent="";
+    clearError();if(status)status.textContent="Loading companiesΓÇª";list.textContent="";
     try{
       var res=await fetch(${JSON.stringify(API_ORG_LIST)},{credentials:"same-origin",headers:{"Accept":"application/json"}});
       if(res.status===401||res.status===403){showError("You are not signed in. Please sign in again.");if(status)status.textContent="";retry.hidden=true;return;}
@@ -215,7 +215,7 @@ ${hidden}`;
     }catch(err){showError((err&&err.message)?err.message:"Could not load your companies. Please try again.");retry.hidden=false;if(status)status.textContent="";}
   }
   async function choose(organizationId){
-    clearError();setBusy(true);if(status)status.textContent="Selecting company…";
+    clearError();setBusy(true);if(status)status.textContent="Selecting companyΓÇª";
     try{
       // Server re-checks membership; an arbitrary organizationId is rejected.
       await postJson(${JSON.stringify(API_ORG_SET_ACTIVE)},{organizationId:organizationId});
@@ -267,7 +267,7 @@ ${hidden}`;
   var hidden=$("oauth_query");var status=$("status");var acceptBtn=$("accept");var denyBtn=$("deny");
   function oq(){return hidden?hidden.value:"";}
   async function decide(accept){
-    clearError();setBusy(true);if(status)status.textContent=accept?"Authorizing…":"Denying…";
+    clearError();setBusy(true);if(status)status.textContent=accept?"AuthorizingΓÇª":"DenyingΓÇª";
     try{
       // accept MUST be explicit; never silently bypass consent. No scope/redirect overrides sent.
       var body={accept:accept===true};var query=oq();if(query)body.oauth_query=query;
@@ -312,7 +312,7 @@ ${hidden}
     if(password.length<12){showError("Password must be at least 12 characters.");return;}
     setBusy(true);if(status)status.textContent="Creating account...";
     try{
-      await postJson(AUTH_BASE + "/sign-up/email",{name:name,email:email,password:password});
+      await postJson("/api/auth/sign-up/email",{name:name,email:email,password:password});
       if(status)status.textContent="";
       // Resume preserved Better Auth signed query; never dead-end after successful registration.
       var oq=hidden?hidden.value:"";
