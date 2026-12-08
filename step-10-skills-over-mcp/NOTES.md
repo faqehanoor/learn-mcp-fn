@@ -1,69 +1,80 @@
+**Live MCP URL:** https://learn-mcp-step-10.faqehanoor022.workers.dev/mcp
+
 # Step 10 Notes - Skills over MCP (shared + per-company skills)
 
-## Live Server URL
+## Status (verified 2026-12-09)
 
-**Deployed 2026-12-07:** `https://learn-mcp-step-10.faqehanoor022.workers.dev/mcp`
+Deployed on 2026-12-07. Read-only checks against the live Worker:
 
-Verified unauthenticated: `GET /mcp` and `POST /mcp` → **401** with an OAuth `WWW-Authenticate` challenge; `/.well-known/oauth-protected-resource/mcp` → **200**; `/api/auth/ok` → **200**. Authenticated tool/skill calls from Claude/ChatGPT are **not yet verified**; no screenshots yet. **Milestone (step 10): project-defence video link (not recorded; not fabricated).**
+| Request | Result |
+| --- | --- |
+| `GET /mcp` (no token) | **401** JSON, auth boundary enforced |
+| `/.well-known/oauth-protected-resource` and `/mcp` | **200** |
+| `/api/auth/.well-known/oauth-authorization-server` | **200** |
+| `/sign-in`, `/sign-up`, `/select-company`, `/consent` | **200** `text/html` |
 
-Deployment record:
-- Worker `learn-mcp-step-10`; D1 `learn-mcp-step-10-auth` (`f16b5bf1-f72a-4def-807e-3bf9b4265a67`); auth migrations `0001`–`0002` applied remotely during this deploy.
-- Hyperdrive `33135cc6bbd1410c94dedbc98c5ea38b`, caching **disabled**, connector role `stockroom_connector` (`bypassrls=false`).
-- Neon: project `damp-mode-01933772` (`Step 10`), branch **`step-10`** (`ep-gentle-pine-bdb10kuc`), database `neondb`; migrations `0001`–`0009` applied, pgvector `0.8.7` present.
-- Secrets: `BETTER_AUTH_SECRET` (48 random chars), `BETTER_AUTH_URL`.
-- Fix applied during deploy: added `"alias": { "zod/v4": "zod" }` to `wrangler.jsonc`; without it the real deploy failed pre-upload with `ZodLazy is not a constructor` (code 10021), same as steps 4 and 7.
+Authenticated skill/tool calls from Claude and ChatGPT are **not yet verified**, and no screenshots exist yet.
+The Skills over MCP extension is still rolling out to clients (see the
+[client support matrix](https://modelcontextprotocol.io/extensions/client-matrix)); the server registers it with
+`strict: false`, so a client without support simply doesn't list skills while the rest of the server keeps
+working. The project-defence video (a Step 10 milestone) is not recorded.
 
-## What I built
-Skills over MCP extension (`SkillsExtension`, `SkillSource`, `@modelcontextprotocol/server/ext/skills`, `SKILLS_LIST_METHOD`/`SKILLS_GET_METHOD`):
-- shared `monthly-sales-review` skill (`skills/`, no company data);
-- per-company `company-playbook` skill rendered from DB `company_playbook` (`org_id`; `forTenant`; `cacheScope private`);
-- per-company skills listed + served only to that company; identical not-found for no-caller; `cacheScope private` for per-company results;
-- `resources/read` returns a `SkillReadResult` `{ text, mimeType }` (not an MCP `{ contents }` envelope); `skills/list`, `skills/get`, `resources/read`;
-- one extension per server, `strict:false`, extension-wide `cacheHint CACHE_PRIVATE`, registered before connecting; this SDK version applies one cache scope to all skills, so even the shared skill is privately cached; **fallback: rest of server works if client lacks skills**;
-- client-support status vs client matrix noted; tenant isolation preserved (step-7/8/9 server, Better Auth + Hyperdrive + RLS; no org/user input;
-  membership/role re-checked per request; shared skill no company data; per-company results not public-cached); MCP Apps widgets (step 9) retained.
-No secrets; `.dev.vars.example` added; no `NOTES.md` fabrication.
+## Deployment record
 
-## Skills over MCP support status
-Client support rolling out; `strict:false` + fallback; verify in claude.ai/ChatGPT; see client matrix. Record support + fallback in NOTES when testing live.
+- **Worker:** `learn-mcp-step-10` -> `https://learn-mcp-step-10.faqehanoor022.workers.dev`
+- **D1 (auth only):** `learn-mcp-step-10-auth` (`f16b5bf1-f72a-4def-807e-3bf9b4265a67`)
+- **Hyperdrive:** `33135cc6bbd1410c94dedbc98c5ea38b`, query caching **off**, connector role
+  `stockroom_connector` (`bypassrls=false`)
+- **KV:** `SETTINGS_KV` (`2de8939ef78f43a6b4912d686d5f1127`)
+- **Neon:** project `damp-mode-01933772` ("Step 10"), branch `step-10` (`ep-gentle-pine-bdb10kuc`), database
+  `neondb`; migrations `0001`-`0009` applied, pgvector `0.8.7`
+- **Secrets:** `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (values never committed)
+- **Deploy note:** `wrangler.jsonc` carries `"alias": { "zod/v4": "zod" }`; without it the deploy fails
+  pre-upload with `ZodLazy is not a constructor` (code 10021), the same issue as steps 4, 7 and 8.
 
-## Typecheck fix (Step 10 skills.ts)
-`SkillReadResult` is `{ text: string; mimeType?: string } | { bytes: Uint8Array; mimeType?: string }`, NOT `{ contents: [...] }`.
-Fixed `read()` to return `{ text, mimeType }`; removed `as SkillReadResult`. `npm run typecheck` now passes.
-`npm install` + committed `package-lock.json`; `@cloudflare/vite-plugin` pinned `1.70.2`; `workerd@1.20261127.1`; `allowScripts` matches.
+## What this step adds
 
-## Widgets (step 9 retained)
-`npm run build:widgets` -> self-contained `widgets/dist/*.html` (`widgetHtml` reads `widgets/dist/<file>.html`); `npm run build`. `node:fs` read caveat noted.
+Skills over MCP (`SkillsExtension`, `SkillSource`, `@modelcontextprotocol/server/ext/skills`,
+`SKILLS_LIST_METHOD` / `SKILLS_GET_METHOD`):
 
-## What I verified locally (no fabrication)
-- `npm run typecheck` (`wrangler types && tsc`) -> pass. `npx tsc` -> pass. `npm run build` + `npm run build:widgets` -> pass. `package-lock.json` present.
-- `npm test` (`test:node`) -> pure-logic tests pass; **Postgres-backed suites require reachable admin Postgres + pgvector**; not claiming green here.
+- **Shared `monthly-sales-review` skill** (`skills/monthly-sales-review/SKILL.md`): procedure only, no company
+  data, and it uses only company-scoped tools.
+- **Per-company `company-playbook` skill** rendered from the `company_playbook` table (migration `0009`),
+  read inside `forTenant` with `org_id` from the verified token, returned with `cacheScope: private`.
+- One extension per server, registered before connecting; per-company results are never cached as public.
+  This SDK version applies one cache scope to all skills, so even the shared skill is privately cached.
+- `resources/read` returns a `SkillReadResult` (`{ text, mimeType }`), not an MCP `{ contents }` envelope.
 
-## Known blockers (not done; honest)
-- `wrangler dev`/`wrangler deploy` not verified (workerd/creds in sandbox); ZodLazy fix step-4; `npm run build && wrangler deploy`.
-- No live `/mcp`, no `claude.png` + `chatgpt.png` (monthly-sales-review + company playbook in Claude/ChatGPT or client-support note),
-  no project-defence video link (milestone step 10; not recorded); work committed locally and tagged `step-10-done`, not pushed; no `step-10-done` on origin.
-- `REPLACE_WITH_YOUR_*` placeholders; SETTINGS_KV/D1/Hyperdrive ids; `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`; `DATABASE_URL` (migrations only);
-  `BETTER_AUTH_*`; `WORKERS_AI_API_TOKEN`; `EMBEDDER`; `ENTERPRISE_DATABASE_URLS`; query caching OFF; pgvector (step 8+).
-- Skills extension client support partial; fallback verified only locally; **`node:fs` read on Workers** not verified; live MCP not verified.
-- Postgres tests need admin PG + pgvector; `TEST_DB_READY` contradiction (repo) not re-fixed here.
+## Fix after the audit (2026-12-09)
 
-## Local verification rerun (2026-12-05)
-- Added `test/skills.node.test.ts` for shared/per-company listing, tenant-scoped `skills/get` digest changes, `resources/read` isolation, unavailable callers, and denial of member playbook updates.
-- Focused Skills tests: **3 passed**.
-- `npm run typecheck`: **passed** (Wrangler generated bindings and TypeScript checking completed). Wrangler printed an `EPERM` warning while writing logs outside this workspace.
-- `npm run build`: **passed** (three self-contained widget files plus Worker bundle). Vite warned that `inlineDynamicImports` is ignored with single-file code splitting disabled; the bundle completed. Wrangler printed the same out-of-workspace log warning.
-- Full `npm run test:node -- --reporter=dot`: **blocked** by local PostgreSQL at `127.0.0.1:55432` refusing the connection. Result: 13 database-backed suites failed setup because `TEST_CONNECTOR_URL` was unavailable; 3 files passed, with 26 tests passed and 116 skipped. No remote database was contacted.
-- Live deployment, client support checks, screenshots and the Step 10 defence remain pending. No deployment was attempted.
+The browser OAuth pages were missing: `/sign-in`, `/sign-up`, `/select-company` and `/consent` returned **404**
+on the deployed server (they were forwarded to Better Auth's API handler, which serves no HTML), so nobody
+could sign in from Claude or ChatGPT. The Step 09 page modules (`src/auth/oauth-pages.ts`,
+`src/auth/sign-in-page.ts`) were ported in, `src/index.ts` serves the four routes as HTML before the auth
+handler, and the consent page looks up the client name from D1 (`oauthClient`, never from the request).
+`test/oauth-pages.node.test.ts` adds 16 rendering tests (escaping, signed-query pass-through, CSP nonce,
+no inline handlers, no web storage).
 
-## What I would do differently next time
-(see Reflection)
+Verified after redeploying (`cb9513b4-a7ae-4b77-bf60-2cba387184d9`): all four pages return **200**
+`text/html`, the sign-up page posts to the literal `/api/auth/sign-up/email` (the previous script threw
+`AUTH_BASE is not defined` in the browser), and `/mcp` still answers **401** without a token.
+
+## What was verified locally
+
+- `npm run typecheck` (`wrangler types && tsc`, strict): **passed**.
+- `npm run build` (widgets + Worker via the Cloudflare Vite plugin): **passed**.
+- `test/oauth-pages.node.test.ts`: **16 tests passed**.
+- Postgres-backed suites need a reachable admin Postgres with pgvector; they were not rerun in this pass.
+
+## Known limitations
+
+- Skills extension client support is partial; the fallback is what keeps the server usable in clients without it.
+- No live authenticated skill call, screenshots or defence video yet.
+- `npm run test:workers` (Workers pool) does not start in this Windows environment; the Node pool is the evidence.
+- The enterprise-tier cloud database and per-company SSO were not part of this step's scope.
 
 ## Reflection
-- **What I learned:** Skills over MCP `SkillSource`, shared vs per-company skills, `cacheScope private`, `SkillReadResult` `{text}` shape, `cacheHint`, `strict:false` fallback.
-- **What was hard / how I got past it:** `SkillReadResult` vs `{contents}` (TS2352); generated `SkillReadResult` shape; missing lockfile + pinned `@cloudflare/vite-plugin`/`workerd`; widget single-file build.
-- **What I'll learn next on my own:** live skills in claude.ai/ChatGPT; skill `cacheScope`; `memorySkillFiles`/storage-backed shared skills; retrieval/tenant tests against real Neon+pgvector; then milestone defence.
 
-(No deployment/screenshots/defence claimed. Verified locally: `npm run typecheck`, `npm test`, `npm run build`. Step-10 work committed locally and tagged `step-10-done`, not pushed; still needed for full submission: live `/mcp`, `claude.png` + `chatgpt.png`, recorded defence, pushed tag.)
-
-Test-harness follow-up (2026-12-05): fixed Vitest database URL transfer with `provide`/`inject`; PostgreSQL-backed suites now skip cleanly when local Postgres is absent. Final full Node suite: **3 files passed, 13 skipped; 26 tests passed, 116 skipped**. The focused Skills suite covers listing, per-company read/digest behavior, no-caller denial, and member update refusal. Live client support checks and the Step 10 defence remain pending deployment.
+- **What I learned:** Skills over MCP `SkillSource`, shared vs per-company skills, `cacheScope private`, the `SkillReadResult` `{text}` shape, `cacheHint`, and the `strict:false` fallback.
+- **What was hard / how I got past it:** the `SkillReadResult` vs `{contents}` type error, the generated skill types, a missing lockfile with pinned `@cloudflare/vite-plugin`/`workerd`, and the widget single-file build; I fixed each one and re-ran typecheck/build.
+- **What I'll learn next on my own:** live skills in claude.ai/ChatGPT, skill caching, storage-backed shared skills, then the Step 10 defence video.
