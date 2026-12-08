@@ -239,14 +239,11 @@ Tests: `test/planted-bugs.node.test.ts`, `test/query-check.node.test.ts`, `test/
 
 ## Still manual for this step
 
-- **Create your own account** at `https://learn-mcp-step-06.faqehanoor022.workers.dev/sign-up` (the auth
-  database starts empty). Password minimum is 12 characters; the first account gets a personal company.
-- **Screenshots `claude.png` and `chatgpt.png`** showing paging through orders and creating an order in
-  Claude and in ChatGPT. No client has connected to this deployment yet (`oauthClient` is empty), so these
-  have to be taken after connecting the two clients. Nothing is claimed here until they exist.
-- An authenticated end-to-end pass in Claude and ChatGPT (tools/list, `list_orders` paging, `create_order`,
-  and a cross-tenant check with two companies).
-- The submission form.
+- The submission form (the learner's action).
+
+Screenshots are committed in this folder: `claude.png`, `claude1.png`, `chatgpt.png`, `chatgpt1.png`,
+`chatgpt2.png`, taken after connecting the deployed server to Claude and ChatGPT and running the
+paging/summary/create-order prompt in each.
 
 ## Reflection
 
