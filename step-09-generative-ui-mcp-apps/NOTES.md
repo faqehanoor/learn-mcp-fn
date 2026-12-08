@@ -1,3 +1,5 @@
+**Live MCP URL:** https://learn-mcp-step-09.faqehanoor022.workers.dev/mcp
+
 # Step 09 Notes - Generative UI (MCP Apps React widgets)
 
 ## Live Server URL
@@ -78,7 +80,7 @@ On this machine `npm` resolves to a no-op shim (`C:\WINDOWS\system32\npm`); `npm
 
 ## Known blockers (remaining)
 
-1. `claude.png`, `chatgpt.png` not present; screenshots pending; no private-content claim.
+1. `claude.png` not present (the ChatGPT screenshots `chatgpt*.png` are committed); no private-content claim.
 2. Real rendered-host `callServerTool`, error states, light/dark, host messaging not verified.
 3. Claude + ChatGPT verification + screenshots pending; no tag/push.
 4. Postgres suites skipped (116); Postgres `127.0.0.1:55432` unavailable.
