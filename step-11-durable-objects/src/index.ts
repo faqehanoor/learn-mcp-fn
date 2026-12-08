@@ -19,6 +19,8 @@ import { registerUserStateTools } from "./durable-objects.js";
 import type { UserState } from "./user-state.js";
 import { createTenantRouter, type RouterEnv } from "./tenant/router.js";
 import type { HyperdriveLike } from "./sales/db.js";
+import { renderSignInPage, SIGN_IN_PAGE } from "./auth/sign-in-page.js";
+import { htmlResponse, newNonce, rawSignedOauthQuery, renderConsentPage, renderSelectCompanyPage, renderSignUpPage } from "./auth/oauth-pages.js";
 
 const SERVER_INFO = { name: "stockroom-inventory-step-11", version: "0.0.0" } as const;
 const ROUTE = "/mcp";
@@ -26,6 +28,15 @@ const ROUTE = "/mcp";
 export { UserState } from "./user-state.js";
 
 interface Step11Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; }
+
+// Read-only lookup of a registered OAuth client's display name from D1 (never trusts client-supplied names).
+async function lookupClientName(env: Step11Env, clientId: string): Promise<string | null> {
+  if (!clientId) return null;
+  try {
+    const row = await env.AUTH_DB.prepare(`SELECT name FROM oauthClient WHERE clientId = ?`).bind(clientId).first<{ name: string | null }>();
+    return row?.name ?? null;
+  } catch { return null; }
+}
 
 function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env): McpServer {
   const caller: Caller = callerFrom(authInfo);
@@ -82,7 +93,27 @@ export default {
     }
 
     const p = url.pathname;
-    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/sign-in" || p === "/consent" || p === "/select-company") return auth.handler(request);
+
+    // Browser sign-in page (self-contained HTML). Reuses Better Auth `/api/auth/sign-in/email`; no secret rendered.
+    if (p === SIGN_IN_PAGE && request.method === "GET") {
+      return new Response(renderSignInPage(rawSignedOauthQuery(url)), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
+    // Minimal OAuth frontend pages. The signed OAuth query is passed back verbatim; /mcp is untouched.
+    if (request.method === "GET" && (p === "/sign-up" || p === "/consent" || p === "/select-company")) {
+      const nonce = newNonce();
+      const oauthQuery = rawSignedOauthQuery(url);
+      if (p === "/sign-up") return htmlResponse(renderSignUpPage({ oauthQuery, nonce }), nonce);
+      if (p === "/select-company") return htmlResponse(renderSelectCompanyPage({ oauthQuery, nonce }), nonce);
+      // /consent: read validated context server-side; never trust client-supplied scope descriptions.
+      const clientId = url.searchParams.get("client_id") ?? "";
+      const scopeParam = url.searchParams.get("scope") ?? "";
+      const scopes = scopeParam.split(" ").map((s) => s.trim()).filter((s) => s.length > 0);
+      const clientName = await lookupClientName(env, clientId);
+      return htmlResponse(renderConsentPage({ oauthQuery, nonce, clientId, clientName, scopes, hasScopeParam: url.searchParams.has("scope") }), nonce);
+    }
+
+    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/consent" || p === "/select-company" || p === "/sign-up") return auth.handler(request);
     return new Response("Not Found", { status: 404 });
   },
 };

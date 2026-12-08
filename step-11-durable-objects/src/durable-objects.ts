@@ -5,6 +5,7 @@ import { forTenant, type ConnectionFactory } from "./sales/db.js";
 import { createOrder, CreateOrderOutput, type CreateOrderParams } from "./sales/sales.js";
 import { getCurrentMember, tenantObjectName, type TenantContext } from "./tenant/tenant.js";
 import type { UserState, DraftOrder } from "./user-state.js";
+import { RATE_MAX_WRITES } from "./rate-limit.js";
 
 export interface UserStateEnv { DURABLE_OBJECT: DurableObjectNamespace<UserState>; AUTH_DB: D1Database; }
 
@@ -22,10 +23,26 @@ function userState(env: UserStateEnv, tenant: TenantContext): DurableObjectStub<
   return env.DURABLE_OBJECT.get(env.DURABLE_OBJECT.idFromName(name));
 }
 
+/**
+ * A draft may only hold ids that exist in the caller's company. RLS hides other tenants,
+ * so a missing id and another company's id give the same answer here and later in submit_draft.
+ */
+async function draftRefsError(connect: ConnectionFactory, orgId: string, productId: string, customerId: string | null): Promise<string | null> {
+  return forTenant({ orgId, connect }, async (db) => {
+    const product = await db.query(`SELECT 1 FROM products WHERE org_id=$1 AND product_id=$2`, [orgId, productId]);
+    if (product.rows.length === 0) return "product not found";
+    if (customerId !== null) {
+      const customer = await db.query(`SELECT 1 FROM customers WHERE org_id=$1 AND customer_id=$2`, [orgId, customerId]);
+      if (customer.rows.length === 0) return "customer not found";
+    }
+    return null;
+  });
+}
+
 function text(value: unknown): string { return JSON.stringify(value); }
 
 function rateLimited(retryAfterMs: number) {
-  const message = `Rate limit exceeded: at most 20 write-tool calls per user per minute. Retry after ${retryAfterMs}ms.`;
+  const message = `Rate limit exceeded: at most ${RATE_MAX_WRITES} write-tool calls per user per minute. Retry after ${retryAfterMs}ms.`;
   return { content: [{ type: "text" as const, text: message }], isError: true };
 }
 
@@ -50,6 +67,8 @@ export function registerUserStateTools(server: McpServer, env: UserStateEnv, ten
     await recheckMember();
     const rl = await checkRateLimit();
     if (!rl.ok) return rateLimited(rl.retryAfterMs);
+    const refError = await draftRefsError(connect, tenant.orgId, input.product_id, input.customer_id ?? null);
+    if (refError) return { content: [{ type: "text" as const, text: `Cannot add to draft: ${refError}.` }], isError: true };
     const draft = await state().addToDraft({ customerId: input.customer_id ?? null, productId: input.product_id, quantity: input.quantity });
     const structuredContent = { draft: toDraft(draft), rateLimited: false };
     return { content: [{ type: "text" as const, text: text(structuredContent) }], structuredContent };
