@@ -21,11 +21,16 @@ working. The project-defence video (a Step 10 milestone) is not recorded.
 
 ## Client support (tested 2026-12-09)
 
-In ChatGPT's custom connector, the Step 10 server's normal tools are exposed (`list_orders`,
-`get_sales_summary`, ...) but the Skills extension methods (`skills/list`, `skills/get`, `resources/read`)
-are not, so skills could not be exercised there. That is the expected `strict:false` fallback - the rest of
-the server keeps working. The skills behaviour itself is covered by the Node suite (`test/skills.node.test.ts`).
-Claude support has not been tested yet.
+Neither client exposes the Skills extension methods yet:
+
+- **ChatGPT** (custom connector): the server's normal tools are exposed (`list_orders`,
+  `get_sales_summary`, ...) but `skills/list`, `skills/get` and `resources/read` are not.
+- **Claude**: same - 15 tools exposed (sales, policy search, company tools, widgets' tools), no skills or
+  resources methods.
+
+That is the expected `strict:false` fallback - the rest of the server keeps working in both clients, and the
+`org_id` injection is still rejected by the tool schema. The skills behaviour itself is covered by the Node
+suite (`test/skills.node.test.ts`).
 
 ## Deployment record
 
