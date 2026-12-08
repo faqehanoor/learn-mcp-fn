@@ -112,6 +112,16 @@ tests passed**, `npm run typecheck` and `npm run build` passed, and the redeploy
 (`ae6eaa92-83d4-46af-a12c-586ffff0a344`) now returns **200** `text/html` for `/sign-in`, `/sign-up`,
 `/select-company` and `/consent`, while `/mcp` still answers **401** without a token.
 
+## Threshold retune (2026-12-09)
+
+A live client test showed the default threshold was too low for this corpus: the question "Can I return an item
+after 60 days?" did not abstain and returned shipping/discount passages (top similarity 0.62), while real
+discount passages scored 0.69-0.72. Even the earlier 0.45 would have accepted 0.62, so the deployed
+`SIMILARITY_THRESHOLD` was raised to **0.65** for the live company corpus and redeployed
+(`b4f0b59c-52ce-4b21-8f69-c89c41312d28`). This is corpus-specific tuning, as the eval notes say: a fixed cosine
+threshold cannot separate every unrelated question, and a bigger, cleaner corpus should be re-measured before
+trusting it in production.
+
 ## Blocked / learner actions (not claimed)
 
 **Done on request (with approved access):** created Neon `step-08` branch + applied `0001`–`0008` migrations

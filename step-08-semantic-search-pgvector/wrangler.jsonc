@@ -25,8 +25,10 @@
     "ai": { "binding": "AI" },
     // Empty = real Workers AI `@cf/baai/bge-m3` (1,024 dims). `test` = deterministic offline embedder for
     // unit tests and CI only (NOT semantic). Never set `test` in a deployed Worker.
-    // SIMILARITY_THRESHOLD: empty -> 0.3 default; measured ~0.45 for real bge-m3 (0.3 for EMBEDDER=test). Abstain below it.
-    "vars": { "EMBEDDER": "", "SIMILARITY_THRESHOLD": "0.45" },
+    // SIMILARITY_THRESHOLD: empty -> 0.3 default. Tuned per corpus: 0.45 for the eval corpus, 0.65 for the
+    // live company corpus (a 60-day-return question scored 0.62 against shipping text, while real discount
+    // passages scored 0.69-0.72). Abstain below it.
+    "vars": { "EMBEDDER": "", "SIMILARITY_THRESHOLD": "0.65" },
     "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "1f16b852b4174ae48cec2675ab5c7473" } ],
     "observability":  {
                           "enabled":  true
