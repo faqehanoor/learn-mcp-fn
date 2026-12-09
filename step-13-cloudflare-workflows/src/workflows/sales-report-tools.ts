@@ -212,9 +212,12 @@ export function registerSalesReportTools(server: McpServer, env: SalesReportTool
     }
 
     const finished = FINISHED_INSTANCE.has(workflowStatus) || row.status === "published" || row.status === "refused";
-    // Prefer the summary WE saved in Neon; fall back to the Workflow output.
-    const summaryRaw = row.summary ?? (output && typeof output === "object" && "summary" in (output as object) ? (output as { summary: unknown }).summary : null);
-    const summary = ReportSummarySchema.safeParse(summaryRaw).success ? ReportSummarySchema.parse(summaryRaw) : null;
+    // Prefer the summary WE saved in Neon; fall back to the Workflow output. An empty/unparseable
+    // stored value must not hide the Workflow's own summary.
+    const rowSummary = row.summary && typeof row.summary === "object" && Object.keys(row.summary as object).length > 0 ? row.summary : null;
+    const outputSummary = output && typeof output === "object" && "summary" in (output as object) ? (output as { summary: unknown }).summary : null;
+    const summaryRaw = rowSummary ?? outputSummary;
+    const summary = summaryRaw !== null && ReportSummarySchema.safeParse(summaryRaw).success ? ReportSummarySchema.parse(summaryRaw) : null;
 
     const structuredContent = {
       report_id: reportId,
@@ -227,7 +230,7 @@ export function registerSalesReportTools(server: McpServer, env: SalesReportTool
       summary,
       refused_reason: row.refused_reason ?? null,
     };
-    return { content: [{ type: "text" as const, text: `Report ${reportId}: ${workflowStatus}${row.current_step ? ` (${row.current_step})` : ""}.` }], structuredContent };
+    return { content: [{ type: "text" as const, text: `Report ${reportId}: ${workflowStatus}${row.current_step ? ` (${row.current_step})` : ""}.${summary ? ` ${summary.orderCount} orders, revenue ${summary.totalRevenue}, top product: ${summary.topProducts[0]?.name ?? "n/a"}.` : ""}` }], structuredContent };
   });
 
   server.registerTool("approve_report", {

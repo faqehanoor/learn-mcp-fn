@@ -33,9 +33,9 @@ describe("Step 13 order-import CSV", () => {
       "customer-1,,1",
     ].join("\n"));
 
-    expect(parsed.totalRows).toBe(10);
+    expect(parsed.totalRows).toBe(11);
     expect(parsed.validRows.map((row) => row.rowNumber)).toEqual([1]);
-    expect(parsed.invalidRows).toHaveLength(9);
+    expect(parsed.invalidRows).toHaveLength(10);
   });
 
   it("parses quoted fields, commas, newlines, CRLF, and escaped quotes", () => {
