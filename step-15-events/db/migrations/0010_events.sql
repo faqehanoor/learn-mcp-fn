@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS event_subscriptions (
 CREATE INDEX IF NOT EXISTS event_subscriptions_fanout ON event_subscriptions (org_id, name) WHERE active;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON events_outbox, events, event_subscriptions TO stockroom_connector;
+-- bigserial columns get their own sequences; the connector needs USAGE to insert rows.
+GRANT USAGE, SELECT ON SEQUENCE events_outbox_seq_seq, events_seq_seq TO stockroom_connector;
 REVOKE TRUNCATE ON events_outbox, events, event_subscriptions FROM PUBLIC;
 REVOKE TRUNCATE ON events_outbox, events, event_subscriptions FROM stockroom_connector;
 REVOKE TRUNCATE ON events_outbox, events, event_subscriptions FROM CURRENT_USER;

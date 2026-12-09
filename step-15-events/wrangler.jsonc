@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-15-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "02af1c9c-5867-41bc-aea9-d94f5bef5b94",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -19,14 +19,18 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "0f3794465bc74295960e157c4705ceb9"
                        }
                    ],
     "ai": { "binding": "AI" },
+    // Avoid two copies of Zod in the workerd bundle (ZodLazy is not a constructor, code 10021);
+    // same fix as steps 4, 7, 10, 11, 12 and 13.
+    "alias": { "zod/v4": "zod" },
     // Step 15: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-    "migrations": [ { "tag": "step-15-v1", "new_classes": [ "UserState" ] } ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    // Free plan: SQLite-backed Durable Objects only (`new_classes` is rejected, error 10097).
+    "migrations": [ { "tag": "step-15-v1", "new_sqlite_classes": [ "UserState" ] } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "c504bbdefb01401993c1092ff9b7a544" } ],
     // Step 15 Cloudflare Queues. EVENT_QUEUE producer + consumer in THIS worker; at-least-once; consumer idempotent.
     // Sustained-failure messages -> dead-letter queue `learn-mcp-step-15-events-dlq`, which this same Worker consumes
     // (idempotent recovery). Step-12 bulk import has its own queue + DLQ so a slow import never delays events.

@@ -4,7 +4,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { forTenant, type ConnectionFactory } from "../sales/db.js";
-import { EVENT_NAMES, type EventName } from "./events.js";
+import { EVENT_NAMES, type EventName, type EventOccurrence } from "./events.js";
 import { listRecentEvents } from "./store.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -25,6 +25,19 @@ export interface EventToolsContext {
   orgId: string;
 }
 
+/**
+ * Text fallback for clients that display only `content` and not `structuredContent`:
+ * one short line per event with name, eventId, timestamp and payload. Bounded by the tool's limit.
+ */
+export function formatEventsText(events: readonly EventOccurrence[]): string {
+  if (events.length === 0) return "0 event(s).";
+  const lines = events.map((e) => {
+    const payload = e.data && Object.keys(e.data as Record<string, unknown>).length > 0 ? ` | ${JSON.stringify(e.data)}` : "";
+    return `- ${e.name} | ${e.eventId} | ${e.timestamp}${payload}`;
+  });
+  return `${events.length} event(s), newest first:\n${lines.join("\n")}`;
+}
+
 export function registerEventTools(server: McpServer, ctx: EventToolsContext): void {
   server.registerTool("list_recent_events", {
     title: "List recent events",
@@ -39,6 +52,6 @@ export function registerEventTools(server: McpServer, ctx: EventToolsContext): v
     const events = await forTenant({ orgId: ctx.orgId, connect: ctx.connect }, (db) =>
       listRecentEvents(db, ctx.orgId, { name, limit: args.limit }),
     );
-    return { content: [{ type: "text" as const, text: `${events.length} event(s).` }], structuredContent: { events } };
+    return { content: [{ type: "text" as const, text: formatEventsText(events) }], structuredContent: { events } };
   });
 }
