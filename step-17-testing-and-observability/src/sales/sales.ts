@@ -619,6 +619,31 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
     } catch { return toolError("Could not describe schema. Retry later."); }
   });
 
+  server.registerTool("list_products", {
+    title: "List products",
+    description: "Read-only: list THIS company's products with today's unit price, cheapest first, so a product_id can be chosen for the draft or an order. Optional case-insensitive name filter; limit 1-100 (default 20). No org/user IDs accepted.",
+    inputSchema: z.object({
+      search: z.string().min(1).max(100).optional().describe("Case-insensitive filter on the product name."),
+      limit: z.number().int().positive().max(100).optional().default(20),
+    }).strict(),
+    outputSchema: PASSTHROUGH, annotations: READ_ONLY,
+  }, async ({ search, limit }) => {
+    try {
+      const result = await forTenant(ctx(), async (db) => {
+        const r = await db.query(
+          `SELECT product_id, name, category_id, unit_price::float8 AS unit_price
+             FROM products
+            WHERE org_id=$1 AND ($2::text IS NULL OR name ILIKE '%' || $2 || '%')
+            ORDER BY unit_price ASC, product_id ASC
+            LIMIT $3`,
+          [orgId, search ?? null, limit],
+        );
+        return { products: r.rows };
+      });
+      return { content: [{ type: "text" as const, text: `${result.products.length} product(s), cheapest first.` }], structuredContent: result as unknown as Record<string, unknown> };
+    } catch { return toolError("Could not list products. Retry later."); }
+  });
+
   server.registerTool("answer_business_question", {
     title: "Answer business question",
     description: `Read-only: one of ${QUESTIONS.length} fixed, parameterized, org-scoped questions. No arbitrary SQL. No org/user IDs accepted.`,

@@ -2,12 +2,15 @@
     "$schema":  "node_modules/wrangler/config-schema.json",
     "name":  "learn-mcp-step-17",
     "main":  "src/index.ts",
+    // One copy of Zod in the bundle: without this, `zod/v4` loads a second copy and the Worker
+    // dies at startup with `ZodLazy is not a constructor` (code 10021). Same fix as steps 11-15.
+    "alias":  { "zod/v4":  "zod" },
     "compatibility_date":  "2026-12-03",
     "d1_databases":  [
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-17-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "79ed374a-c4d5-482c-9246-9b841690645a",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -19,14 +22,15 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "e4065472c2fb42d6a14595ef66bb29b3"
                        }
                    ],
     "ai": { "binding": "AI" },
     // Step 15: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-    "migrations": [ { "tag": "step-17-v1", "new_classes": [ "UserState" ] } ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    // Free plan: SQLite-backed Durable Objects only (`new_classes` is rejected, error 10097).
+    "migrations": [ { "tag": "step-17-v1", "new_sqlite_classes": [ "UserState" ] } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "862e2fc09ed34b559ad2f12ce761026b" } ],
     "observability":  {
                           "enabled":  true,
                           "logs":  { "enabled":  true, "invocation_logs":  true, "head_sampling_rate":  1 },
