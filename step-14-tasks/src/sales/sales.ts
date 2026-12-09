@@ -572,7 +572,10 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
   }, async (args) => {
     try {
       const result = await forTenant(ctx(), (db) => answerBusinessQuestion(db, orgId, args as QuestionInput));
-      return { content: [{ type: "text" as const, text: `Answered ${result.question}.` }], structuredContent: result as unknown as Record<string, unknown> };
+      // Include the rows in the text: some clients (e.g. Claude) show only text content, not structuredContent.
+      const rowsText = JSON.stringify(result.rows);
+      const text = `Answered ${result.question}: ${rowsText.length > 4000 ? `${rowsText.slice(0, 4000)}…` : rowsText}`;
+      return { content: [{ type: "text" as const, text }], structuredContent: result as unknown as Record<string, unknown> };
     } catch { return toolError("Could not answer question. Retry later."); }
   });
 
@@ -607,7 +610,10 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
           cursor: args.cursor,
         }),
       );
-      return { content: [{ type: "text" as const, text: `${result.orders.length} order(s)${result.next_cursor ? "; more available (use next_cursor)" : ""}.` }], structuredContent: result };
+      // Summarize each order in the text too: some clients (e.g. Claude) don't render structuredContent.
+      const lines = result.orders.map((o) => `${o.order_id} ${o.ordered_at} total ${o.order_total} (${o.line_count} line(s), ${o.total_quantity} unit(s))`);
+      const text = `${result.orders.length} order(s)${result.next_cursor ? "; more available (use next_cursor)" : ""}.${lines.length ? `\n${lines.join("\n")}` : ""}`;
+      return { content: [{ type: "text" as const, text }], structuredContent: result };
     } catch (e) {
       if (e instanceof InvalidCursorError) return toolError(e.message);
       return toolError("Could not list orders. Retry later.");
@@ -625,7 +631,9 @@ export function registerSalesTools(server: McpServer, source: ToolDbSource, call
       const result = await forTenant(ctx(), (db) =>
         getSalesSummary(db, orgId, { groupBy: args.group_by, from: args.from, to: args.to, limit: args.limit ?? 100 }),
       );
-      return { content: [{ type: "text" as const, text: `Summary by ${result.group_by}: ${result.groups.length} group(s).` }], structuredContent: result };
+      const groups = result.groups.map((g) => `${g.key}: revenue ${g.revenue}, orders ${g.orders}, units ${g.units}`).join("; ");
+      const text = `Summary by ${result.group_by} (totals: revenue ${result.totals.revenue}, orders ${result.totals.orders}, units ${result.totals.units}): ${groups}`;
+      return { content: [{ type: "text" as const, text }], structuredContent: result };
     } catch { return toolError("Could not compute sales summary. Retry later."); }
   });
 

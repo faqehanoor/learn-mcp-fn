@@ -35,7 +35,11 @@ const APPROVE = { readOnlyHint: false, destructiveHint: false, idempotentHint: t
 
 const StartSalesReportInput = z.object({
   year: z.number().int().min(1970).max(2999).optional()
-    .describe("Calendar year (UTC) to report on. Defaults to the previous full calendar year."),
+    .describe("Calendar year (UTC) to report on. Defaults to the previous full calendar year. Ignored when periodStart/periodEnd are given."),
+  periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ISO date YYYY-MM-DD").optional()
+    .describe("Inclusive start date (UTC) of an explicit period (e.g. 30 days ago). Requires periodEnd; overrides year."),
+  periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ISO date YYYY-MM-DD").optional()
+    .describe("Exclusive end date (UTC) of an explicit period (e.g. today). Requires periodStart; overrides year."),
   pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE)
     .describe(`Orders per durable read page (1-${MAX_PAGE_SIZE}).`),
 }).strict();
@@ -123,10 +127,10 @@ export function registerSalesReportTools(server: McpServer, env: SalesReportTool
   server.registerTool("start_sales_report", {
     title: "Start sales report",
     description:
-      "Start a durable generate_sales_report job for a calendar year (default: previous full year). Builds year-end " +
-      "totals by month, product and customer from this company's sales in Neon, saves a draft report, then waits for " +
-      "an admin's approval before publishing. Returns a run ID (report_id) right away; check progress with " +
-      "get_report_status and approve with approve_report. Signed-in company members only; no organization/user IDs accepted.",
+      "Start a durable generate_sales_report job for a period: a calendar year by default (previous full year), or an explicit " +
+      "periodStart/periodEnd range such as the last 30 days. Builds totals by month, product and customer from this company's sales " +
+      "in Neon, saves a draft report, then waits for an admin's approval before publishing. Returns a run ID (report_id) right away; " +
+      "check progress with get_report_status and approve with approve_report. Signed-in company members only; no organization/user IDs accepted.",
     inputSchema: StartSalesReportInput,
     outputSchema: StartSalesReportOutput,
     annotations: { ...WRITE },
@@ -136,8 +140,17 @@ export function registerSalesReportTools(server: McpServer, env: SalesReportTool
     void role; // any active member may start; only admins can approve.
 
     const nowYear = new Date().getUTCFullYear();
-    const year = input.year ?? nowYear - 1;
-    const { periodStart, periodEnd } = yearPeriod(year);
+    let periodStart: string;
+    let periodEnd: string;
+    if (input.periodStart !== undefined || input.periodEnd !== undefined) {
+      if (!input.periodStart || !input.periodEnd) throw new Error("periodStart and periodEnd must be provided together (ISO dates, UTC).");
+      if (input.periodStart >= input.periodEnd) throw new Error("periodStart must be before periodEnd (ISO dates, UTC).");
+      periodStart = input.periodStart;
+      periodEnd = input.periodEnd;
+    } else {
+      const year = input.year ?? nowYear - 1;
+      ({ periodStart, periodEnd } = yearPeriod(year));
+    }
     const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
     const reportId = makeReportId();
     const requestId = crypto.randomUUID();
@@ -227,7 +240,11 @@ export function registerSalesReportTools(server: McpServer, env: SalesReportTool
       summary,
       refused_reason: row.refused_reason ?? null,
     };
-    return { content: [{ type: "text" as const, text: `Report ${reportId}: ${workflowStatus}${row.current_step ? ` (${row.current_step})` : ""}.` }], structuredContent };
+    // Summary numbers in the text too: some clients (e.g. Claude) don't render structuredContent.
+    const summaryText = summary
+      ? ` Revenue ${summary.totalRevenue} over ${summary.orderCount} order(s); top product ${summary.topProducts[0]?.name ?? "n/a"}; top customer ${summary.topCustomers[0]?.name ?? "n/a"}.`
+      : "";
+    return { content: [{ type: "text" as const, text: `Report ${reportId}: ${workflowStatus}${row.current_step ? ` (${row.current_step})` : ""}.${summaryText}` }], structuredContent };
   });
 
   server.registerTool("approve_report", {

@@ -139,7 +139,8 @@ export function registerTaskCreation(server: McpServer, env: TaskCreationEnv, te
     title: "Generate sales report (task)",
     description:
       "Task-augmented: create a durable sales-report task for a period and return a task handle immediately " +
-      "(CreateTaskResult). Track with tasks/get, answer input_required with tasks/update, cancel with tasks/cancel, " +
+      "(CreateTaskResult). Any period: pass periodStart/periodEnd (e.g. the last 30 days), or omit them for the last year. " +
+      "Track with tasks/get, answer input_required with tasks/update, cancel with tasks/cancel, " +
       "fetch output with tasks/result. Requires MCP Tasks (io.modelcontextprotocol/tasks). " +
       "If reports cover more than one year, the task pauses at input_required to confirm. " +
       "No organization/user ids accepted. Non-task clients should use start_sales_report.",

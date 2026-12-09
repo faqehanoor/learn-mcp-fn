@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-14-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "fafb206b-365c-46b7-9817-03a4ebb5edf7",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -19,17 +19,17 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "6b80d1ad5df74a5ba3132ea5c454e2c3"
                        }
                    ],
     "ai": { "binding": "AI" },
     // Step 14: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-    "migrations": [ { "tag": "step-14-v1", "new_classes": [ "UserState" ] } ],
+    "migrations": [ { "tag": "step-14-v1", "new_sqlite_classes": [ "UserState" ] } ],
     // Step 14 exposes the Step 13 report Workflow through tenant-scoped report tools.
     // Create the Workflow resource in Cloudflare separately; this binding does not provision it.
     "workflows": [ { "name": "learn-mcp-step-14-generate-sales-report", "binding": "SALES_REPORT_WORKFLOW", "class_name": "GenerateSalesReport" } ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "3dc5a0490fd948eb992dbc73b9f9f064" } ],
     "observability":  {
                           "enabled":  true
                       }

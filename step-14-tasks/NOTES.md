@@ -1,4 +1,4 @@
-Live `/mcp` URL: **Pending deployment.** No endpoint is claimed for this step.
+Live `/mcp` URL: **https://learn-mcp-step-14.learn-mcp-step-14.workers.dev/mcp** (deployed 2026-12-09)
 
 # Step 14 — Tasks
 
@@ -16,7 +16,7 @@ Step 14 keeps the tenant-scoped sales-report fallback tools (`start_sales_report
 - **TaskStatus widget:** `ui://task-status` (`widgets/TaskStatus.tsx`) shows working/input_required then result/error/cancelled; safe text rendering; tenant safety server-side. Built with `npm run build:widgets`.
 - **States:** `queued/working -> input_required -> working -> (awaiting-approval) -> completed(published|refused|completed) | failed | cancelled`. Refused report = completed task with `isError`. (Step-13 admin approval remains a separate `approval` event / `approve_report`.)
 
-**Persistence:** `reports` (RLS forced, `(org_id,report_id)`, `user_id`, `current_step`, `status`, `summary`, `refused_reason`, `created_at/updated_at`). Migration **`0011_task_states.sql`** widens `status` CHECK to include `cancelled`; `input_required` tracked in `current_step`. `input_required` has no separate input-response ledger; the confirm event is the single answer path. **Migration NOT applied; no remote migration run.**
+**Persistence:** `reports` (RLS forced, `(org_id,report_id)`, `user_id`, `current_step`, `status`, `summary`, `refused_reason`, `created_at/updated_at`). Migration **`0011_task_states.sql`** widens `status` CHECK to include `cancelled`; `input_required` tracked in `current_step`. `input_required` has no separate input-response ledger; the confirm event is the single answer path. **Migration applied 2026-12-09 to the `step14` database.**
 
 ## SDK note
 
@@ -24,7 +24,16 @@ Step 14 keeps the tenant-scoped sales-report fallback tools (`start_sales_report
 
 ## Local verification and deployment
 
-Typecheck (`wrangler types && tsc`) passed. Node tests: new `test/task-lifecycle.node.test.ts` (+15) and existing `workflow-task-operations` (7) pass; covers **success, invalid ids, cross-tenant, ownership, removal/authority, cancellation, terminal states, input_required, result retrieval, task creation shape, expiration/timeout (`CONFIRM_TIMEOUT`/`APPROVAL_TIMEOUT`)**. Step-14-only runs pass; full suite has **pre-existing** failures unrelated to this work: 14 DB-gated suites need real PostgreSQL (none here; `127.0.0.1:55432` refused; `role stockroom_owner already exists`) and 1 pre-existing `order-import-csv` count test. **`npm run build` passed** (widgets incl. `task-status` + Worker bundled). No Postgres integration run. **No deployment, no remote migration, no secrets, no cloud changes.** Live `/mcp` URL, Claude/ChatGPT acceptance, screenshots, defence remain pending.
+**Deployment (2026-12-09), Cloudflare account `b9df5faf18a45f2389b6236893a80388` (zaminalam20@gmail.com):**
+- Worker `learn-mcp-step-14` → **https://learn-mcp-step-14.learn-mcp-step-14.workers.dev/mcp**; Workflow `learn-mcp-step-14-generate-sales-report` created.
+- D1 `learn-mcp-step-14-auth` (`fafb206b-365c-46b7-9817-03a4ebb5edf7`); auth migrations `0001`-`0002` applied with `--remote`.
+- KV `learn-mcp-step-14-settings` (`3dc5a0490fd948eb992dbc73b9f9f064`).
+- Hyperdrive `learn-mcp-step-14` (`6b80d1ad5df74a5ba3132ea5c454e2c3`), caching **disabled**, pointing at database **`step14`** inside the **step-13 Neon branch** (the free plan's 10-branch limit was reached, so no new branch was possible) with connector role **`step14_connector`** (NOBYPASSRLS, member of `stockroom_connector`; a separate login keeps the existing steps' Hyperdrive credentials valid). Migrations `0001`-`0011` applied to `step14`; RLS verified (0 rows without tenant, only `org-demo` with it, no cross-tenant rows).
+- Secrets `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` set with `wrangler secret put`.
+- Live checks: `/mcp` → **401** (OAuth challenge), `/.well-known/oauth-protected-resource` → **200**, `/sign-in`, `/sign-up`, `/consent`, `/select-company` → **200**, `/` → 404.
+- Fixed while deploying: DO migration now uses `new_sqlite_classes` (free plan), `GenerateSalesReport` is exported from `src/index.ts`, and the step-13 OAuth pages (`sign-in-page.ts`, `oauth-pages.ts`, `test/oauth-pages.node.test.ts`) were ported (47 tests pass). After Claude showed no figures while ChatGPT did, the sales tools now put their data in the text content too (Claude renders only text, not `structuredContent`), `start_sales_report` accepts an explicit `periodStart`/`periodEnd` (e.g. the last 30 days) besides `year`, and the report/task tool descriptions say so.
+
+Typecheck (`wrangler types && tsc`) passed. Node tests: new `test/task-lifecycle.node.test.ts` (+15) and existing `workflow-task-operations` (7) pass; covers **success, invalid ids, cross-tenant, ownership, removal/authority, cancellation, terminal states, input_required, result retrieval, task creation shape, expiration/timeout (`CONFIRM_TIMEOUT`/`APPROVAL_TIMEOUT`)**. Step-14-only runs pass; full suite has **pre-existing** failures unrelated to this work: 14 DB-gated suites need real PostgreSQL (none here; `127.0.0.1:55432` refused; `role stockroom_owner already exists`) and 1 pre-existing `order-import-csv` count test. **`npm run build` passed** (widgets incl. `task-status` + Worker bundled). **Remaining: live client acceptance in Claude and ChatGPT, and the screenshots.**
 
 ## Reflection — complete in your own words
 
