@@ -2,12 +2,16 @@
 
 - Deployed Worker URL: `https://learn-mcp-step-21.learn-mcp-step-14.workers.dev/mcp` (latest Version ID `e1d748bd-c7f9-4334-a16f-b393ddc9d4b9`), on its own Neon branch `step-21-demo` (`br-frosty-rice-bearlgtq`) through Hyperdrive `learn-mcp-step-21-demo` (`fcc5490fdd6a4921bd4801b3eb199078`, caching off), D1 `learn-mcp-step-21-auth`.
 - Client evidence: real screenshots are in this folder (see "Client evidence" below).
-- Company name used for testing: the single Better Auth org in D1 (`Nkn6ZY2ngsvC7kfxaTetyMf3Qd2uOrv2`) is demo Alpha; `org-demo-beta` is a fictional second company. Note: Neon's `neondb_owner` has BYPASSRLS, so owner-side checks cannot prove RLS - use the connector role.
+- Video walkthrough (demo/defence): https://youtu.be/YtzIf-X3omU
+- Verified (2026-12-11): the Worker is live (`/mcp` challenges unauthenticated calls, `/api/auth/jwks` serves the signing key), typecheck passes, and `npm test` is 221 passed / 1 skipped.
+- Company/tenant note: D1 holds two Better Auth orgs (one per account); the seeded demo data in the bound Neon branch belongs to `Nkn6ZY2ngsvC7kfxaTetyMf3Qd2uOrv2` (demo Alpha) plus `org-demo`, `org-demo-beta` and `org-other`. A connector signed in with an org that is not in that branch (verified with `7iLqYFb0xPY3N5CGF2BAzj7wC8jPLWX2`) correctly sees empty results. Neon's `neondb_owner` has BYPASSRLS, so owner-side checks cannot prove RLS - use the connector role.
 - Extras chosen (at least 2):
   - `reference-data-and-starter-prompts` (extra): `inventory://suppliers` and `inventory://catalog` read-only resources plus a `weekly_stock_check` starter prompt. Tenant-scoped via `forTenant` (no org/user input). Fallback: the same data is available through `list_inventory`/supplier tools for clients without resources/prompts support.
   - `weekly-reorder-review-skill` (extra): shared `weekly-reorder-review` skill plus a per-company `company-playbook` (reorder rules + approvers) stored as plain quoted data, admin-only `update_company_playbook`. Per-company content is private-cached; the company comes from the signed-in token only. Fallback: the weekly-stock-check prompt and tools still work without the Skills extension.
 
 ## Client evidence
+
+Video walkthrough: [https://youtu.be/YtzIf-X3omU](https://youtu.be/YtzIf-X3omU)
 
 Real captures from the connected MCP app.
 
@@ -35,10 +39,8 @@ Real captures from the connected MCP app.
 - Confirm-before-write: `create_purchase_order` / `receive_stock` / `adjust_stock` are drafts/explicit writes with confirmations in the UI flow; destructive admin actions remain role-gated.
 
 ## What still needs real-world verification (cannot be fabricated)
-- Real Neon branch + Hyperdrive config (caching off) for step 21, then `npm run db:migrate` and deploy.
-- Live Claude + ChatGPT connector screenshots are captured (see the files above); the demo video and defence video are still to record.
 - Real client discovery/demo/acceptance notes in `CLIENT.md` and a real monthly price decision.
-- Eval run output/screenshots after deploy (script exists: `npm run eval`).
+- A recorded eval run: `evals/inventory-intents.json` defines the expected tool and screen per prompt, but no model or client run has been recorded yet.
 
 ## Practice answers (with AI help)
 1. C  2. D  3. A  4. C  5. B  6. D  7. A  8. B  9. D  10. A
@@ -46,4 +48,4 @@ Real captures from the connected MCP app.
 ## Reflection (draft)
 - Learned: shipping a capstone means proving the core loop (list low stock -> explain -> draft PO) plus tenant isolation, not adding features.
 - Hardest: keeping identity tenant-scoped everywhere (tools/widgets/skills/resources) and making DB-backed tests skip cleanly when local Postgres isn't running.
-- Next: deploy to a real step-21 Neon branch, run the eval, and collect real Claude/ChatGPT evidence + client acceptance.
+- Next: record the demo and defence videos, run the intent eval in real clients, and collect client acceptance.
