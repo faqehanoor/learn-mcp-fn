@@ -1,7 +1,9 @@
 // Step 06 — ROW-LEVEL SECURITY data matrix (book lesson 19.12) + least-privilege roles + lesson-19.10 gaps.
 // Acts as Company A (org-demo) as the CONNECTOR role against EVERY business table; must find nothing of Company B (org-other).
 // Cross-tenant reads/writes are denied by the DATABASE, not just application code. RLS is FORCED on every business table.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { connect, connectorUrl, ownerUrl, bypassUrl } from "./pg-client.js";

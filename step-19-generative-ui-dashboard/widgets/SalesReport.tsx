@@ -1,3 +1,20 @@
-import { createApp, esc } from "./shared.js";
-const app = createApp("sales-report"); const root = document.getElementById("root")!; await app.connect();
-app.ontoolresult = (result: any) => { let data:any=result?.structuredContent ?? {}; try { if (!result?.structuredContent) data=JSON.parse(result?.content?.[0]?.text ?? "{}"); } catch {} const rows=data.rows ?? []; root.innerHTML=`<article class="report"><h2>${esc(data.about ?? data.question ?? "Sales report")}</h2><p>Company scoped analysis</p><div class="report-rows">${rows.slice(0,20).map((r:any)=>`<pre>${esc(JSON.stringify(r,null,2))}</pre>`).join("") || "<p>No matching data for this period.</p>"}</div></article>`; };
+// Sales report widget: narrative rows from answer_business_question (or any structured summary).
+// Values are rendered as React text, never as raw HTML, so imported/customer text cannot run.
+import { mountWidget } from "./shared.js";
+
+function SalesReport({ data }: { data: any }) {
+  const rows = Array.isArray(data.rows) ? data.rows.slice(0, 20) : [];
+  return (
+    <article className="report">
+      <h2>{data.about ?? data.question ?? "Sales report"}</h2>
+      <p>Company scoped analysis</p>
+      <div className="report-rows">
+        {rows.length > 0
+          ? rows.map((row: any, index: number) => <pre key={index}>{JSON.stringify(row, null, 2)}</pre>)
+          : <p>No matching data for this period.</p>}
+      </div>
+    </article>
+  );
+}
+
+await mountWidget("sales-report", SalesReport);

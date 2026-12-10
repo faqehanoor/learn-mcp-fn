@@ -1,17 +1,27 @@
-// OrdersTable widget. Fixed screen; model picks it. Renders list_orders result. Read-only display + text fallback server-side.
-// Only own-company data (server RLS); no org/user input; payload kept small. Accessible table.
-import { createApp, esc } from "./shared.js";
+// Orders table widget: renders list_orders (newest first, already paginated by the server).
+// Read-only display; only the caller's company rows (server RLS); no org/user input; payload kept small.
+import { mountWidget } from "./shared.js";
 
 interface Order { order_id: string; customer_id: string; ordered_at: string; line_count: number; total_quantity: number; order_total: number; }
 
-const app = createApp("orders-table");
-const root = document.getElementById("root")!;
-app.ontoolresult = ({ content }: any) => { render(extract(content)); };
-await app.connect();
-function extract(result: any): { orders: Order[] } { if (result?.structuredContent) return result.structuredContent; try { return JSON.parse(result?.content?.[0]?.text ?? "{}"); } catch { return { orders: [] }; } }
-function render(data: { orders?: Order[] }) {
-  const rows = (data.orders ?? []).slice(0, 50);
-  root.innerHTML = `<table role="table" aria-label="Orders"><thead><tr><th>Order</th><th>Customer</th><th>When</th><th>Lines</th><th>Total</th></tr></thead><tbody>${
-    rows.map((o) => `<tr><td>${esc(o.order_id)}</td><td>${esc(o.customer_id)}</td><td>${esc(o.ordered_at)}</td><td>${esc(o.line_count)}</td><td>${esc(o.order_total)}</td></tr>`).join("")
-  }</tbody></table><p class="muted">${rows.length} order(s)</p>`;
+function OrdersTable({ data }: { data: any }) {
+  const rows: Order[] = Array.isArray(data.orders) ? data.orders.slice(0, 50) : [];
+  return (
+    <>
+      <table role="table" aria-label="Orders">
+        <thead><tr><th>Order</th><th>Customer</th><th>When</th><th>Lines</th><th>Total</th></tr></thead>
+        <tbody>
+          {rows.map((o) => (
+            <tr key={o.order_id}>
+              <td>{o.order_id}</td><td>{o.customer_id}</td><td>{o.ordered_at}</td>
+              <td>{o.line_count}</td><td>{o.order_total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted">{rows.length} order(s){data.next_cursor ? "; more available, ask for the next page" : ""}</p>
+    </>
+  );
 }
+
+await mountWidget("orders-table", OrdersTable);

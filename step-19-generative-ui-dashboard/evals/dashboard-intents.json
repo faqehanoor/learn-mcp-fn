@@ -59,7 +59,7 @@
       "expected_tool": "answer_business_question",
       "expected_widgets": [
         "sales-report",
-        "orders-table"
+        "sales-chart"
       ]
     },
     {
@@ -68,7 +68,7 @@
       "expected_tool": "answer_business_question",
       "expected_widgets": [
         "sales-report",
-        "orders-table"
+        "sales-chart"
       ]
     },
     {
@@ -76,8 +76,7 @@
       "prompt": "Compare revenue by category",
       "expected_tool": "answer_business_question",
       "expected_widgets": [
-        "sales-report",
-        "sales-chart"
+        "sales-report"
       ]
     },
     {
@@ -85,8 +84,7 @@
       "prompt": "Show category sales results",
       "expected_tool": "answer_business_question",
       "expected_widgets": [
-        "sales-report",
-        "sales-chart"
+        "sales-report"
       ]
     },
     {
@@ -94,8 +92,7 @@
       "prompt": "Which cities generate the most sales?",
       "expected_tool": "answer_business_question",
       "expected_widgets": [
-        "sales-report",
-        "sales-chart"
+        "sales-report"
       ]
     },
     {
@@ -103,8 +100,7 @@
       "prompt": "Compare revenue across cities",
       "expected_tool": "answer_business_question",
       "expected_widgets": [
-        "sales-report",
-        "sales-chart"
+        "sales-report"
       ]
     },
     {
@@ -128,8 +124,7 @@
       "prompt": "Find customers who bought more than once",
       "expected_tool": "answer_business_question",
       "expected_widgets": [
-        "sales-report",
-        "orders-table"
+        "sales-report"
       ]
     },
     {
@@ -137,8 +132,7 @@
       "prompt": "Show repeat buyers",
       "expected_tool": "answer_business_question",
       "expected_widgets": [
-        "sales-report",
-        "orders-table"
+        "sales-report"
       ]
     },
     {

@@ -1,7 +1,9 @@
 // Real local MCP-server integration + real PostgreSQL. No mocks for DB. No remote. No org/user tool inputs.
 // Step 06: CONNECTOR role; every tool runs inside forTenant; tenant from verified caller only.
 // @modelcontextprotocol/server@2.4.0 McpServer has no listTools/callTool; use _registeredTools + executeToolHandler.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 import type pg from "pg";
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerSalesTools } from "../src/sales/sales.js";

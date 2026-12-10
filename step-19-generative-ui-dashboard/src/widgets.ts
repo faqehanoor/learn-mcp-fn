@@ -1,9 +1,9 @@
-// Step 09 MCP Apps. Self-contained React widget bundles as `ui://` resources; tools linked via _meta.ui.resourceUri
+// Step 09/19 MCP Apps. Self-contained React widget bundles as `ui://` resources; tools linked via _meta.ui.resourceUri
 // (registerAppTool). Standard @modelcontextprotocol/ext-apps only; no Claude/ChatGPT-specific. Tenant re-checked server-side.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// Widget HTML is bundled at build time (src/widget-html.generated.ts): Workers have no project filesystem at runtime.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { WIDGET_HTML } from "./widget-html.generated.js";
 
 export { RESOURCE_MIME_TYPE };
 
@@ -16,8 +16,7 @@ export const WIDGETS = {
 } as const;
 
 function widgetHtml(file: string): string {
-  const path = join(process.cwd(), "widgets", "dist", `${file}.html`);
-  try { return readFileSync(path, "utf8"); } catch { return `<!doctype html><meta charset="utf-8"><div id="root">Widget not built. Run npm run build:widgets.</div>`; }
+  return WIDGET_HTML[file] ?? `<!doctype html><meta charset="utf-8"><div id="root">Widget not built. Run npm run build:widgets.</div>`;
 }
 
 export function registerWidgets(server: McpServer): void {

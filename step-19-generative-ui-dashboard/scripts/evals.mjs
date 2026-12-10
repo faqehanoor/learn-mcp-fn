@@ -134,7 +134,10 @@ async function main() {
   const minPassRate = Number(process.env.MIN_PASS_RATE ?? "0.9");
 
   const evalsFile = process.env.EVALS_FILE ?? fileURLToPath(new URL("../evals/tool-selection.json", import.meta.url));
-  const { questions } = JSON.parse(readFileSync(evalsFile, "utf8"));
+  // Accepts both eval shapes: { questions: [...] } (tool-selection.json) and
+  // { prompts: [...] } (dashboard-intents.json, the 20-prompt dashboard set).
+  const parsed = JSON.parse(readFileSync(evalsFile, "utf8"));
+  const questions = parsed.questions ?? parsed.prompts;
   if (!Array.isArray(questions) || questions.length === 0) fail("no questions in evals file");
 
   let mcpTools;

@@ -24,12 +24,15 @@
     // ---------------- DEV (local `wrangler dev` + un-suffixed `wrangler deploy`; do not use for prod data) --------
     "name":  "learn-mcp-step-19",
     "main":  "src/index.ts",
+    // One copy of Zod in the bundle: without this, `zod/v4` loads a second copy and the Worker
+    // dies at startup with `ZodLazy is not a constructor` (code 10021). Same fix as steps 11-17.
+    "alias":  { "zod/v4":  "zod" },
     "compatibility_date": "2026-12-04",
     "d1_databases":  [
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-19-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID_DEV",
+                             "database_id":  "89954530-e882-4f2e-9f1d-7e7c257771bb",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -39,17 +42,17 @@
                            // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE (git-ignored .dev.vars / env),
                            // which MUST include the Neon password. Neon branch: `dev`.
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID_DEV"
+                           "id":  "dba0b64f70334eb6ac000b188b88d84c"
                        }
                    ],
     "ai": { "binding": "AI" },
     // Step 11/15: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     // Durable Object storage is namespaced per Worker name; dev/staging/production are separate namespaces.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-    "migrations": [ { "tag": "step-19-v1", "new_classes": [ "UserState" ] } ],
+    "migrations": [ { "tag": "step-19-v1", "new_sqlite_classes": [ "UserState" ] } ],
     // Step 13: durable sales-report Workflow; class exported from src/index.ts (src/workflows/generate-sales-report.ts).
     "workflows": [ { "name": "learn-mcp-step-19-generate-sales-report", "binding": "REPORT_WORKFLOW", "class_name": "GenerateSalesReport" } ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID_DEV" } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "6e3ece85b5574eb7ac94081fa2343fe7" } ],
     // Steps 11-13 + 15: Queues. Producers + consumers; at-least-once; consumers are idempotent; DLQ per queue.
     "queues": {
         // Step 12 order-import queue (bulk_import_orders); consumed by consumeOrderImportMessage; DLQ consumed by consumeOrderImportDeadLetter.
@@ -69,7 +72,7 @@
         // Non-secret per-env labels. Real per-env secrets are NOT here (see SECRETS.md).
         "NEON_BRANCH":  "dev",
         // BETTER_AUTH_URL is required at runtime (secret or var per env; placeholder; no trailing slash).
-        "BETTER_AUTH_URL":  "http://127.0.0.1:8787"
+        "BETTER_AUTH_URL":  "https://learn-mcp-step-19.learn-mcp-step-14.workers.dev"
     },
     "observability":  {
                           "enabled":  true
@@ -96,7 +99,7 @@
                            ],
             "ai": { "binding": "AI" },
             "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-            "migrations": [ { "tag": "step-19-v1", "new_classes": [ "UserState" ] } ],
+            "migrations": [ { "tag": "step-19-v1", "new_sqlite_classes": [ "UserState" ] } ],
             "workflows": [ { "name": "learn-mcp-step-19-staging-generate-sales-report", "binding": "REPORT_WORKFLOW", "class_name": "GenerateSalesReport" } ],
             "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID_STAGING" } ],
             "queues": {
@@ -141,7 +144,7 @@
                            ],
             "ai": { "binding": "AI" },
             "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-            "migrations": [ { "tag": "step-19-v1", "new_classes": [ "UserState" ] } ],
+            "migrations": [ { "tag": "step-19-v1", "new_sqlite_classes": [ "UserState" ] } ],
             "workflows": [ { "name": "learn-mcp-step-19-production-generate-sales-report", "binding": "REPORT_WORKFLOW", "class_name": "GenerateSalesReport" } ],
             "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID_PRODUCTION" } ],
             "queues": {

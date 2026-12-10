@@ -19,6 +19,7 @@
         "test:workers": "vitest run",
         "db:migrate:all": "node db/migrate-all.mjs",
         "embed": "node scripts/embed.mjs",
+        "seed:demo": "node scripts/seed-demo-data.mjs",
         "eval:retrieval": "node scripts/eval-retrieval.mjs",
         "build:widgets": "node scripts/build-widgets.mjs",
         "build": "npm run build:widgets && vite build"
