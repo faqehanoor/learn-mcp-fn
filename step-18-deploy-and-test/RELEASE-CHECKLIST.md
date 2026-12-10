@@ -1,7 +1,7 @@
 # Release Checklist (Step 18)
 
-Per-release checklist. **Nothing here is pre-filled with results; tick boxes only after actually doing them.** No deploy
-has been performed from this repo state; no CI results are claimed.
+Per-release checklist. **Nothing here is pre-filled with results; tick boxes only after actually doing them.** Dev,
+staging and production were deployed by hand on 2026-12-10 (see `NOTES.md`); no CI results are claimed.
 
 ## 0. Preconditions
 

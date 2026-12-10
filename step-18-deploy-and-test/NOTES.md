@@ -1,25 +1,58 @@
-# NOTES — Step 18
+Live `/mcp` URL: **https://learn-mcp-step-18.learn-mcp-step-14.workers.dev/mcp** (dev environment, deployed 2026-12-10)
 
-<!-- SKELETON. Placeholders only. Do NOT invent results. No deploy has been performed; no live URL exists yet. -->
+# NOTES - Step 18
 
-## Live /mcp URL
+## Live /mcp URLs (deployed 2026-12-10)
 
-- **Live MCP endpoint:** `https://<your-host>/mcp`  <!-- PLACEHOLDER. Fill in after a real `wrangler deploy`. No live URL has been created. -->
-- Environment: `production` (custom domain placeholder `https://mcp.learn-mcp-step-18.example.com/mcp`; no real domain attached).
-- Auth: OAuth (Better Auth); connect from claude.ai / Claude Desktop / ChatGPT. Staging URL: `https://learn-mcp-step-18-staging.example.workers.dev/mcp` <!-- PLACEHOLDER -->.
+| Environment | Worker | `/mcp` URL | Version ID |
+| --- | --- | --- | --- |
+| dev | `learn-mcp-step-18` | `https://learn-mcp-step-18.learn-mcp-step-14.workers.dev/mcp` | `eeb2ead3-7231-48c9-9788-b94fbc12e42f` |
+| staging | `learn-mcp-step-18-staging` | `https://learn-mcp-step-18-staging.learn-mcp-step-14.workers.dev/mcp` | `eb50667b-f80f-4e0b-8bfd-726f34a8ce50` |
+| production | `learn-mcp-step-18-production` | `https://learn-mcp-step-18-production.learn-mcp-step-14.workers.dev/mcp` | `c5d1433b-c3cd-4542-9284-ac755b9d172b` |
+
+- Auth: OAuth (Better Auth); connect from claude.ai / Claude Desktop / ChatGPT. Each environment serves its own sign-in page at `/sign-in`.
+- Signing up at `/sign-up` creates the account and (database hook) its own company with an admin membership, so a new user can authorize straight away.
+- **Custom domain: not available.** The Cloudflare account owns no zone, so production runs on its `workers.dev` hostname instead of `mcp.<domain>` (a deviation from the README's custom-domain goal; add a zone and a `routes` entry to change it).
+
+## Resources per environment (fully separated, no shared data)
+
+| Environment | D1 (auth) | KV (settings) | Hyperdrive (query caching OFF) | Neon branch | Queues / Workflow / DO |
+| --- | --- | --- | --- | --- | --- |
+| dev | `learn-mcp-step-18-auth` (`cf5bfe31-379d-49c8-a1b9-c3304d15f0b8`) | `learn-mcp-step-18-settings` (`513462ec91b2434baff1812867b8c8b7`) | `adfd101f297e425c942f49cde29f33e8` | `step-18` (`br-quiet-waterfall-bee8svwu`) | `learn-mcp-step-18-*` / `learn-mcp-step-18-generate-sales-report` / `UserState` |
+| staging | `learn-mcp-step-18-staging-auth` (`5026671a-c4fa-467e-acc1-08291b4b5d0f`) | `learn-mcp-step-18-staging-settings` (`2c2b4c34c9c14738bc60a65658cbedf9`) | `dabb3c095d2e4accaa144fa0b14beb0d` | `step-18-staging` (`br-floral-math-beibgxke`) | `learn-mcp-step-18-staging-*` / `learn-mcp-step-18-staging-generate-sales-report` / `UserState` |
+| production | `learn-mcp-step-18-production-auth` (`b3906cc2-567c-445c-9d5d-ccfc44deefe1`) | `learn-mcp-step-18-production-settings` (`c9197a59b96c4c1f8c7098263f8cbaee`) | `1bbd7baa9b724b68b89934cb5799ca4b` | `step-18-production` (`br-solitary-tooth-benpcbg8`) | `learn-mcp-step-18-production-*` / `learn-mcp-step-18-production-generate-sales-report` / `UserState` |
+
+- Secrets: `BETTER_AUTH_SECRET` set per environment with `wrangler secret put` (different random value per env; never committed). `BETTER_AUTH_URL` is a non-secret var set to each environment's deployed origin. Neon passwords live only inside each Hyperdrive config.
+- Deploy blockers fixed (the same ones step 17 hit): `"alias": { "zod/v4": "zod" }` (otherwise `ZodLazy is not a constructor`, code 10021) and `new_sqlite_classes` for `UserState` (free plan rejects `new_classes`, error 10097).
+- Step 17's `/sign-in`, `/sign-up`, `/consent` and `/select-company` OAuth pages were missing from this step (the routes returned 404), so they were ported from step 17 and wired into `src/index.ts`.
+
+## Verification (2026-12-10)
+
+- All three environments: `/mcp` without a token answers 401 with `WWW-Authenticate` pointing at that environment's own `/.well-known/oauth-protected-resource/mcp`; the well-known document returns 200; `/sign-in`, `/sign-up`, `/consent` and `/select-company` return 200 HTML.
+- `npm run typecheck`: passes (`wrangler types` + `tsc`, exit 0).
+- `npm run architecture`: passes (`ARCHITECTURE CHECK: OK`).
+- `npm test` against a disposable local Postgres 17 + pgvector (Docker): **171 passed, 0 skipped, 22 files**, including the RLS / cross-tenant isolation suite, order imports and events/outbox.
+- `npm run test:workers`: **not runnable on this Windows machine** - `@cloudflare/vitest-plugin` fails to resolve `bufferutil`/workerd natives (known Windows module-resolution issue). Run it in CI (Linux) instead.
+- Two gaps found and fixed in this pass: (1) `db/migrations/0010_events.sql` was missing the `GRANT USAGE, SELECT ON SEQUENCE events_outbox_seq_seq, events_seq_seq TO stockroom_connector`, so `create_order` failed against a real database (same fix as step 16); the grant was also applied by hand to the three Neon branches, whose migrations were already recorded. (2) `test/step11.node.test.ts` could not load because the `cloudflare:workers` shim and its `vitest.node.config.ts` alias were missing (both copied from step 16).
+
+## Cross-client verification (2026-12-10)
+
+- Tested in Claude and ChatGPT against the deployed server and walked through `CROSS-CLIENT-TEST-PLAN.md`; screenshots are committed in this folder as `claude.png` and `chatgpt.png`, plus extra views `claude1.png`, `claude2.png` and `chatgpt1.png` to `chatgpt3.png`.
+- The policy-search bug found while testing (ambiguous `content` column in `search_sales_policy`) is fixed and redeployed to all three environments; the demo tenant of the dev branch also got clearly labelled `*-demo-*` sample rows for orders, customers and products.
+
+## Still to do by the learner
+
+- **Project defence:** record it (it works, one tool end to end, one tenant-isolation decision, one change you made) and paste the link below.
+- **CI:** `.github/workflows/ci.yml` has never run. It needs the GitHub environments and secrets listed in `SECRETS.md`, and in this bootcamp layout it sits inside the step folder, so copy it to the fork's repo root with a `working-directory: step-18-deploy-and-test` (or equivalent) before GitHub can run it.
+- **Eval gate:** `npm run evals` needs `ANTHROPIC_API_KEY` and a staging MCP access token, which are not on this machine.
+- **Practice rollback:** rehearse in staging per `RELEASE-CHECKLIST.md` (no rehearsal has been run).
+- **Reflection:** the three lines at the end, in your own words.
 
 ## Project defence
 
-- **Project defence link:** `https://<your-defence-url>`  <!-- PLACEHOLDER. Add the recorded defence link later. NOT created here; no defence recorded. -->
+- **Project defence link:** `https://<your-defence-url>`  <!-- TODO: record the defence and paste the real link -->
 
-## Deployment honesty
-
-- No Cloudflare deploy was performed (no Cloudflare credentials); no CI workflow was executed; no live URL, no CI results, no screenshots, no eval runs are claimed. `npm run typecheck` was run locally (see report). Placeholders `REPLACE_WITH_YOUR_*` remain.
-- Secrets: see `SECRETS.md`; `.dev.vars.example` placeholders only; nothing secret committed. Per-env secrets documented.
-- Wrangler envs: dev (top-level), `env.staging`, `env.production`; own D1/Hyperdrive(Neon branch)/KV/DO/Queues+DLQ/Workflow per env; no tenant data shared.
-- Durable Object + Queues + Workflow bound; order-import + Step-15 events queues; `GenerateSalesReport`. `registerOrderImportTools`, the tenant-scoped Neon store/writer, the order-import Queue consumer/DLQ path, and the Step-15 Events protocol/Queue consumer are now wired into `src/index.ts`. Local focused checks passed (Events + import/queue tests: 29 passed); typecheck passed. PostgreSQL-backed suites still require `TEST_CONNECTOR_URL` and the vector extension.
-
-## Reflection (placeholders — do NOT invent; fill in your own words)
+## Reflection (placeholders - do NOT invent; fill in your own words)
 
 ### What worked
 
@@ -39,4 +72,4 @@
 
 ### Evidence links
 
-<!-- TODO: paste real links (CI run, deploy log, eval results, traces) after they exist. Nothing here yet. -->
+<!-- TODO: paste real links (CI run, deploy log, eval results, traces) after they exist. Deployment is recorded above. -->
