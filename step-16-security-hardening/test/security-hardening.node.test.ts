@@ -356,6 +356,13 @@ describe("R3 destructive confirmation", () => {
     expect(schema.safeParse({ memberId: "m-1", confirmation: "tok", confirm: "remove member m-1" }).success).toBe(true);
     expect(schema.safeParse({ memberId: "m-1", extra: 1 }).success).toBe(false); // strict
   });
+
+  it("update_company_playbook is confirmation-gated: schema accepts sealed confirmation fields and stays strict", async () => {
+    const { UpdateCompanyPlaybookInput } = await import("../src/skills.js");
+    expect(UpdateCompanyPlaybookInput.safeParse({ salesTargets: "x", confirmation: "tok", confirm: "update playbook abcd1234" }).success).toBe(true);
+    expect(UpdateCompanyPlaybookInput.safeParse({ salesTargets: "x", org_id: "org-other" }).success).toBe(false); // no tenant smuggling
+    expect(UpdateCompanyPlaybookInput.safeParse({ salesTargets: "x", extra: 1 }).success).toBe(false); // strict
+  });
 });
 
 // ============================================================================

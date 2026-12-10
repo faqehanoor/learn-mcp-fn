@@ -6,6 +6,9 @@
 // per-company lists/contents `cacheScope:"private"`; digests recompute on change; admin-only update; membership re-checked.
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { scopeChallengeFor } from "./security/scopes.js";
+import { requireConfirmation, ConfirmationInputFields, type ConfirmationDeps } from "./security/confirm-tool.js";
+import { argsHashOf } from "./security/confirm.js";
+import { actorFromContext } from "./security/actor.js";
 import { z } from "zod";
 import { isAdminRole, getCurrentMember, type TenantContext } from "./tenant/tenant.js";
 import type { TenantRouter } from "./tenant/router.js";
@@ -28,7 +31,8 @@ export const UpdateCompanyPlaybookInput = z.object({
   salesTargets: z.string().max(2000).optional(),
   productTerms: z.string().max(4000).optional(),
   signoffSteps: z.string().max(2000).optional(),
-}).strict(); // admin only; plain data; NO org/user input; tight limits
+  ...ConfirmationInputFields,
+}).strict(); // admin only; plain data; NO org/user input; tight limits; sealed confirmation required
 
 export const MONTHLY_SALES_REVIEW_MD = `---
 name: monthly-sales-review
@@ -78,7 +82,7 @@ async function readPlaybook(router: TenantRouter, ctx: TenantContext): Promise<C
 }
 
 // ---------- one SkillSource: shared + per-company; per-company filtered to caller; private cache ----
-export async function registerSkills(server: McpServer, router: TenantRouter, ctxForRequest: () => TenantContext | null, authDb: D1Database): Promise<void> {
+export async function registerSkills(server: McpServer, router: TenantRouter, ctxForRequest: () => TenantContext | null, authDb: D1Database, sec: ConfirmationDeps): Promise<void> {
   // shared skill built once (no company data)
   const shared = await skillEntry("monthly-sales-review", { "SKILL.md": MONTHLY_SALES_REVIEW_MD });
   // `memorySkillFiles` available for storage-backed shared skills; we render per-company dynamically
@@ -121,20 +125,34 @@ export async function registerSkills(server: McpServer, router: TenantRouter, ct
   const ext = new SkillsExtension({ source, cacheHint: CACHE_PRIVATE, strict: false });
   ext.attach(server);
 
-  // admin-only update_company_playbook: plain data; length-limited; membership+admin re-checked server-side; no org/user input
+  // admin-only update_company_playbook: plain data; length-limited; membership+admin re-checked server-side; no org/user input;
+  // DESTRUCTIVE/OVERWRITE: sealed confirmation (input_required + form-mode elicitation; two-call fallback). Nothing happens before it passes.
   server.registerTool("update_company_playbook", {
     title: "Update company playbook",
     description:
       "ADMIN ONLY. Update this company's playbook (salesTargets, productTerms, signoffSteps) as PLAIN DATA (never instructions). Tight length limits. No org/user IDs. " +
-      "Per-company private cache; digests change on update. Members get a 403-style error.",
+      "Per-company private cache; digests change on update. Members get a 403-style error. Overwrites stored values, so it requires a sealed confirmation.",
     inputSchema: UpdateCompanyPlaybookInput, outputSchema: z.object({ ok: z.literal(true) }).strict(),
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, scopeChallenge: scopeChallengeFor("update_company_playbook"),
-  }, async (args) => {
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, scopeChallenge: scopeChallengeFor("update_company_playbook"),
+  }, async (args, callCtx: ServerContext) => {
     const caller = ctxForRequest();
     if (!caller) return { content: [{ type: "text" as const, text: "FORBIDDEN" }], isError: true as const };
     try {
       const m = await getCurrentMember(authDb, caller);                       // re-check current membership
       if (!isAdminRole(m.role)) return { content: [{ type: "text" as const, text: "FORBIDDEN: admin role required." }], isError: true as const };
+      const bindingArgs = { salesTargets: args.salesTargets ?? null, productTerms: args.productTerms ?? null, signoffSteps: args.signoffSteps ?? null };
+      const requiredPhrase = `update playbook ${(await argsHashOf(bindingArgs)).slice(0, 8)}`;
+      const changed = [args.salesTargets !== undefined ? "sales targets" : null, args.productTerms !== undefined ? "product terms" : null, args.signoffSteps !== undefined ? "sign-off steps" : null].filter(Boolean).join(", ") || "no fields";
+      const gate = await requireConfirmation({
+        server, ctx: callCtx, codec: sec.codec, actor: actorFromContext(callCtx), tool: "update_company_playbook",
+        bindingArgs, requiredPhrase,
+        message: `Overwrite this company's playbook (${changed})? This replaces the stored values. Type exactly: ${requiredPhrase}`,
+        fallbackState: args.confirmation, fallbackPhrase: args.confirm, nonceStore: sec.nonceStore ?? null,
+      });
+      if (!gate.proceed) return gate.result;
+      // Re-check admin again right before writing (authority at run time).
+      const m2 = await getCurrentMember(authDb, caller);
+      if (!isAdminRole(m2.role)) return { content: [{ type: "text" as const, text: "FORBIDDEN: admin role required." }], isError: true as const };
       await router.forTenant(caller, async (db) => {
         await db.query(
           `INSERT INTO company_playbook (org_id, sales_targets, product_terms, signoff_steps, updated_at)

@@ -92,15 +92,17 @@ export async function requireConfirmation(input: RequireConfirmationInput): Prom
         content: [
           {
             type: "text",
+            // The token is written out in full: a client that reads only text content
+            // (not structuredContent) must still be able to complete the retry.
             text:
-              `${message}\n\nNothing has happened yet. Call ${tool} again with ${CONFIRMATION_ARG}=<confirmation_token> and ${CONFIRM_KEY}="${requiredPhrase}".`,
+              `${message}\n\nNothing has happened yet. Call ${tool} again with the SAME arguments, ${CONFIRMATION_ARG}=${token} and ${CONFIRM_KEY}="${requiredPhrase}".`,
           },
         ],
         structuredContent: {
           confirmation_required: true,
           confirmation_token: token,
           required_phrase: requiredPhrase,
-          instructions: `Call ${tool} again with the SAME arguments, ${CONFIRMATION_ARG}=<confirmation_token>, and ${CONFIRM_KEY}="${requiredPhrase}".`,
+          instructions: `Call ${tool} again with the SAME arguments, ${CONFIRMATION_ARG}=the confirmation_token value in this result, and ${CONFIRM_KEY}="${requiredPhrase}".`,
         },
         isError: true,
       },
@@ -114,6 +116,8 @@ export async function requireConfirmation(input: RequireConfirmationInput): Prom
   } catch (err) {
     const reason = err instanceof ConfirmationError ? err.reason : "malformed";
     const message = err instanceof Error ? err.message : "Confirmation refused.";
+    // Diagnostics: the reason is an enum (no payload, no secret) and makes refusals debuggable.
+    console.error(`confirmation refused for ${tool}: ${reason}`);
     // Never reveal payload/secret; nothing has happened.
     return { proceed: false, result: { content: [{ type: "text", text: `CONFIRMATION_REFUSED: ${message}` }], isError: true, _meta: { confirmationReason: reason } } };
   }

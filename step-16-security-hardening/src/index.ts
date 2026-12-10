@@ -16,6 +16,8 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createAuth, getBaseURL, type AuthEnv } from "./auth/auth.js";
 import { callerFrom, resolveCaller, toAuthInfo, asTenantContext, type AccessTokenClaims, type Caller } from "./auth/caller.js";
+import { renderSignInPage, SIGN_IN_PAGE } from "./auth/sign-in-page.js";
+import { htmlResponse, newNonce, rawSignedOauthQuery, renderConsentPage, renderSelectCompanyPage, renderSignUpPage } from "./auth/oauth-pages.js";
 import { registerListCompanyMembers } from "./tools/list-company-members.js";
 import { registerSalesTools } from "./sales/sales.js";
 import { registerCompanyTools } from "./tools/company.js";
@@ -128,7 +130,7 @@ function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env, 
   // Step 09 MCP Apps
   registerWidgets(server);
   // Step 10
-  void registerSkills(server, router, () => tenant, env.AUTH_DB);
+  void registerSkills(server, router, () => tenant, env.AUTH_DB, { codec, audit, nonceStore: env.SETTINGS_KV });
   return server;
 }
 
@@ -141,6 +143,15 @@ export const mcp = createMcpHandler((context) => {
 }, { route: ROUTE });
 const envForRequest = new WeakMap<Request, Step11Env>();
 const execCtxForRequest = new WeakMap<Request, ExecutionContext>();
+
+// Read-only lookup of a registered OAuth client's display name from D1 (never trusts client-supplied names).
+async function lookupClientName(env: Step11Env, clientId: string): Promise<string | null> {
+  if (!clientId) return null;
+  try {
+    const row = await env.AUTH_DB.prepare(`SELECT name FROM oauthClient WHERE clientId = ?`).bind(clientId).first<{ name: string | null }>();
+    return row?.name ?? null;
+  } catch { return null; }
+}
 
 // --- per-user rate limiting + append-only audit on /mcp ---------------------
 
@@ -209,7 +220,9 @@ export default {
         },
         {
           resource: `${baseURL}${ROUTE}`, // audience: THIS server only
-          issuer: baseURL, // issuer: this authorization server only
+          // No `issuer`: requireMcpAuth defaults to Better Auth's own issuer, which is
+          // baseURL + /api/auth (the same issuer the tokens carry and the discovery
+          // metadata advertises). Passing the bare origin here rejects every token.
           // No `requiredScopes` here; per-tool scopes are enforced per call (scopeChallenge + DB role re-check).
         },
       );
@@ -223,7 +236,27 @@ export default {
     }
 
     const p = url.pathname;
-    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/sign-in" || p === "/consent" || p === "/select-company") return auth.handler(request);
+
+    // Browser sign-in page (self-contained HTML). Reuses Better Auth `/api/auth/sign-in/email`; no secret rendered.
+    if (p === SIGN_IN_PAGE && request.method === "GET") {
+      return new Response(renderSignInPage(rawSignedOauthQuery(url)), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
+    // Minimal OAuth frontend pages. The signed OAuth query is passed back verbatim; /mcp is untouched.
+    if (request.method === "GET" && (p === "/sign-up" || p === "/consent" || p === "/select-company")) {
+      const nonce = newNonce();
+      const oauthQuery = rawSignedOauthQuery(url);
+      if (p === "/sign-up") return htmlResponse(renderSignUpPage({ oauthQuery, nonce }), nonce);
+      if (p === "/select-company") return htmlResponse(renderSelectCompanyPage({ oauthQuery, nonce }), nonce);
+      // /consent: read validated context server-side; never trust client-supplied scope descriptions.
+      const clientId = url.searchParams.get("client_id") ?? "";
+      const scopeParam = url.searchParams.get("scope") ?? "";
+      const scopes = scopeParam.split(" ").map((s) => s.trim()).filter((s) => s.length > 0);
+      const clientName = await lookupClientName(env, clientId);
+      return htmlResponse(renderConsentPage({ oauthQuery, nonce, clientId, clientName, scopes, hasScopeParam: url.searchParams.has("scope") }), nonce);
+    }
+
+    if (p.startsWith("/api/auth/") || p.startsWith("/.well-known/") || p === "/jwks" || p === "/userinfo" || p.startsWith("/oauth2/") || p.startsWith("/device/") || p === "/sign-in" || p === "/consent" || p === "/select-company" || p === "/sign-up") return auth.handler(request);
     return withSecurityHeaders(new Response("Not Found", { status: 404 }));
   },
 };

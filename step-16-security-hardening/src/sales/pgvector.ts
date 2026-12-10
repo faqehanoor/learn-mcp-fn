@@ -9,6 +9,7 @@ import { scopeChallengeFor } from "../security/scopes.js";
 import { requireConfirmation, ConfirmationInputFields, type ConfirmationDeps } from "../security/confirm-tool.js";
 import { actorFromContext } from "../security/actor.js";
 import { getCurrentMember, isAdminRole } from "../tenant/tenant.js";
+import { redactString } from "../security/redact.js";
 import { embed, splitPassages, toVectorLiteral, type AiLike } from "./embed.js";
 
 export const SIMILARITY_THRESHOLD = 0.3; // tuned; below -> abstain. NOTES records chosen threshold.
@@ -46,12 +47,15 @@ export function registerVectorTools(server: McpServer, router: TenantRouter, cal
       "If nothing is close enough, returns abstained:true with a message to say the policies don't cover it. No org/user IDs accepted.",
     inputSchema: SearchSalesPolicyInput, outputSchema: SearchSalesPolicyOutput, annotations: READ_ONLY, scopeChallenge: scopeChallengeFor("search_sales_policy"),
   }, async (args) => {
+    let stage = "embed";
     try {
       const qvec = await embed(ai, args.query, { test: !ai });
       const vec = toVectorLiteral(qvec);
+      stage = "query";
       const rows = await router.forTenant(caller, async (db) => {
         const r = await db.query(
-          `SELECT document_id, line, content, p.title AS document, 1 - (embedding <=> $1::vector) AS similarity
+          // Qualify every column: both tables have `content`, so an unqualified name is ambiguous.
+          `SELECT pp.document_id, pp.line, pp.content, p.title AS document, 1 - (pp.embedding <=> $1::vector) AS similarity
              FROM policy_passages pp JOIN policy_documents p USING (org_id, document_id)
             WHERE pp.org_id=$2 AND pp.embedding IS NOT NULL
             ORDER BY pp.embedding <=> $1::vector
@@ -67,7 +71,11 @@ export function registerVectorTools(server: McpServer, router: TenantRouter, cal
         return ok({ passages: [], abstained: true, message: "The policies don't cover this; say so." }, "No passage close enough; abstained.");
       }
       return ok({ passages, abstained: false }, `${passages.length} cited passage(s).`);
-    } catch { return err("Could not search sales policy."); }
+    } catch (e) {
+      // Diagnostics only: redacted error, never data or secrets.
+      console.error(`search_sales_policy failed at ${stage}:`, redactString(e instanceof Error ? `${e.name}: ${e.message}` : "unknown error"));
+      return err("Could not search sales policy.");
+    }
   });
 
   server.registerTool("find_products", {
@@ -75,9 +83,11 @@ export function registerVectorTools(server: McpServer, router: TenantRouter, cal
     description: "Read-only: find THIS company's products by meaning from their descriptions. Returns product + similarity. No org/user IDs accepted.",
     inputSchema: FindProductsInput, outputSchema: FindProductsOutput, annotations: READ_ONLY, scopeChallenge: scopeChallengeFor("find_products"),
   }, async (args) => {
+    let stage = "embed";
     try {
       const qvec = await embed(ai, args.query, { test: !ai });
       const vec = toVectorLiteral(qvec);
+      stage = "query";
       const products = await router.forTenant(caller, async (db) => {
         const r = await db.query(
           `SELECT product_id, name, description, 1 - (description_embedding <=> $1::vector) AS similarity
@@ -88,7 +98,10 @@ export function registerVectorTools(server: McpServer, router: TenantRouter, cal
         return (r.rows as Array<{ product_id: string; name: string; description: string | null; similarity: number }>).map((x) => ({ ...x, similarity: Number(x.similarity) }));
       });
       return ok({ products }, `${products.length} product(s).`);
-    } catch { return err("Could not find products."); }
+    } catch (e) {
+      console.error(`find_products failed at ${stage}:`, redactString(e instanceof Error ? `${e.name}: ${e.message}` : "unknown error"));
+      return err("Could not find products.");
+    }
   });
 
   server.registerTool("add_policy_document", {

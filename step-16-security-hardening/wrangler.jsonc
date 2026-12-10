@@ -7,7 +7,7 @@
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-16-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "9542391a-5df6-47da-8c81-601dda1d28b2",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -19,14 +19,17 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "0f3794465bc74295960e157c4705ceb9"
                        }
                    ],
     "ai": { "binding": "AI" },
+    // Avoid two copies of Zod in the workerd bundle (ZodLazy is not a constructor, code 10021); same fix as step 15.
+    "alias": { "zod/v4": "zod" },
     // Step 15: per-user Durable Object; name = org:<orgId>:user:<userId>; no tool input for identity.
     "durable_objects": { "bindings": [ { "name": "DURABLE_OBJECT", "class_name": "UserState" } ] },
-    "migrations": [ { "tag": "step-16-v1", "new_classes": [ "UserState" ] } ],
-    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" } ],
+    // Free plan: SQLite-backed Durable Objects only (`new_classes` is rejected, error 10097).
+    "migrations": [ { "tag": "step-16-v1", "new_sqlite_classes": [ "UserState" ] } ],
+    "kv_namespaces":  [ { "binding": "SETTINGS_KV", "id": "17d1ddbe59ea401bb0f06e462404ca7b" } ],
     "queues": {
         "producers": [
             { "binding": "ORDER_IMPORT_QUEUE", "queue": "learn-mcp-step-16-order-imports" },
@@ -39,6 +42,8 @@
             { "queue": "learn-mcp-step-16-events-dlq", "max_batch_size": 10, "max_retries": 0 }
         ]
     },
+    // Retry committed-but-unpublished outbox events if the post-commit queue send was interrupted.
+    "triggers": { "crons": [ "*/5 * * * *" ] },
     "observability":  {
                           "enabled":  true
                       }

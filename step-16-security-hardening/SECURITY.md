@@ -112,6 +112,7 @@ Destructive = removes or overwrites data, revokes access, discards a draft, crea
 - **Sealed `requestState`**: MCP SDK v2 `createRequestStateCodec` **HMAC-SHA256**, secret `CONFIRMATION_SECRET` (**Wrangler secret, ≥32 bytes, never committed**, fail closed), `ttlSeconds` short (`CONFIRMATION_TTL_SECONDS=300`). `ServerOptions.requestState.verify` re-verifies **before** any handler; `ctx.mcpReq.requestState()`. **Signed not encrypted** → no secrets in payload.
 - **Bound** to `{ v, tool, orgId, userId, argsHash, nonce, expiresAt }`; codec `bind` = `actorBindingKey(orgId + userId)`. **argsHash** = SHA-256 of canonical (sorted-key) JSON of consequential args; confirmation fields excluded. **Single-use nonce** (KV check-and-put, best-effort + never relied on alone). Re-verify every field in handler.
 - **Refuse** missing / malformed / `mac` / `expired` / `bind` / `tool` / **args changed** / **actor mismatch (cross-company OR cross-user)** / **phrase mismatch** / **replay**. Fail closed; **nothing happens** on refusal. **Re-check membership + CURRENT role again** right before the consequential action.
+- **Every tool in the destructive list passes through `requireConfirmation`**, including `update_company_playbook`: its schema carries `ConfirmationInputFields`, its bound args are the exact playbook values, and its phrase includes a digest of them. Proof: `R3 › update_company_playbook is confirmation-gated…` plus the R3 refusal tests above for the shared gate.
 
 | Risk | Test |
 | --- | --- |

@@ -77,12 +77,53 @@
     "content": [
       {
         "type": "text",
-        "text": "0 order(s)."
+        "text": "5 order(s); more available (use next_cursor)."
       }
     ],
     "structuredContent": {
-      "orders": [],
-      "next_cursor": null,
+      "orders": [
+        {
+          "order_id": "ord_f8e39e52-70b7-45f3-9fd6-7581695ef8ee",
+          "customer_id": "cust-1",
+          "ordered_at": "2026-12-09T16:36:22.830Z",
+          "line_count": 1,
+          "total_quantity": 1,
+          "order_total": 39.99
+        },
+        {
+          "order_id": "ord_7192a0a7-0fd8-4256-a758-2e3e65adbe5f",
+          "customer_id": "cust-1",
+          "ordered_at": "2026-12-09T16:36:09.631Z",
+          "line_count": 1,
+          "total_quantity": 1,
+          "order_total": 39.99
+        },
+        {
+          "order_id": "ordA-1796834176814-0044",
+          "customer_id": "cust-p",
+          "ordered_at": "2026-06-01T00:00:44.000Z",
+          "line_count": 1,
+          "total_quantity": 1,
+          "order_total": 1
+        },
+        {
+          "order_id": "ordA-1796834176814-0043",
+          "customer_id": "cust-p",
+          "ordered_at": "2026-06-01T00:00:43.000Z",
+          "line_count": 1,
+          "total_quantity": 1,
+          "order_total": 1
+        },
+        {
+          "order_id": "ordA-1796834176814-0042",
+          "customer_id": "cust-p",
+          "ordered_at": "2026-06-01T00:00:42.000Z",
+          "line_count": 1,
+          "total_quantity": 1,
+          "order_total": 1
+        }
+      ],
+      "next_cursor": "eyJ0IjoiMjAyNi0wNi0wMVQwMDowMDo0Mi4wMDBaIiwibyI6Im9yZEEtMTc5NjgzNDE3NjgxNC0wMDQyIn0",
       "limit": 5,
       "scopedToOrg": "org-demo"
     }
@@ -91,17 +132,32 @@
     "content": [
       {
         "type": "text",
-        "text": "Summary by customer: 0 group(s)."
+        "text": "Summary by customer: 2 group(s)."
       }
     ],
     "structuredContent": {
       "group_by": "customer",
       "totals": {
-        "orders": 0,
-        "units": 0,
-        "revenue": 0
+        "orders": 48,
+        "units": 49,
+        "revenue": 254.47
       },
-      "groups": [],
+      "groups": [
+        {
+          "key": "cust-1",
+          "label": "Ada Lovelace",
+          "orders": 3,
+          "units": 4,
+          "revenue": 209.47
+        },
+        {
+          "key": "cust-p",
+          "label": "P",
+          "orders": 45,
+          "units": 45,
+          "revenue": 45
+        }
+      ],
       "scopedToOrg": "org-demo"
     }
   },
@@ -109,9 +165,25 @@
     "content": [
       {
         "type": "text",
-        "text": "customer_id: customer not found"
+        "text": "Created order ord_1a0514fe-f278-42e8-a49c-5d77b7f3973d (1 line(s), total 39.99)."
       }
     ],
-    "isError": true
+    "structuredContent": {
+      "order_id": "ord_1a0514fe-f278-42e8-a49c-5d77b7f3973d",
+      "customer_id": "cust-1",
+      "ordered_at": "2026-12-09T16:36:24.721Z",
+      "org_id": "org-demo",
+      "line_count": 1,
+      "total_quantity": 1,
+      "order_total": 39.99,
+      "items": [
+        {
+          "line_no": 1,
+          "product_id": "prod-1",
+          "quantity": 1,
+          "unit_price": 39.99
+        }
+      ]
+    }
   }
 }
