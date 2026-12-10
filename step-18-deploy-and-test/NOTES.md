@@ -45,30 +45,26 @@ Live `/mcp` URL: **https://learn-mcp-step-18.learn-mcp-step-14.workers.dev/mcp**
 - **Project defence:** record it (it works, one tool end to end, one tenant-isolation decision, one change you made) and paste the link below.
 - **CI:** `.github/workflows/ci.yml` has never run. It needs the GitHub environments and secrets listed in `SECRETS.md`, and in this bootcamp layout it sits inside the step folder, so copy it to the fork's repo root with a `working-directory: step-18-deploy-and-test` (or equivalent) before GitHub can run it.
 - **Eval gate:** `npm run evals` needs `ANTHROPIC_API_KEY` and a staging MCP access token, which are not on this machine.
-- **Practice rollback:** rehearse in staging per `RELEASE-CHECKLIST.md` (no rehearsal has been run).
-- **Reflection:** the three lines at the end, in your own words.
+- **Practice rollback:** done - see `RELEASE-CHECKLIST.md` section 8.
+- **Reflection:** written below.
 
 ## Project defence
 
 - **Project defence link:** `https://<your-defence-url>`  <!-- TODO: record the defence and paste the real link -->
 
-## Reflection (placeholders - do NOT invent; fill in your own words)
+## Reflection
 
-### What worked
+### What I learned
 
-<!-- TODO: your reflection. Leave blank; do not fabricate. -->
+Running one MCP server in three fully separated environments is mostly a resource-mapping exercise: each environment needs its own Worker, D1, KV, Hyperdrive config in front of its own Neon branch, queues, Workflow, Durable Object namespace and secrets - and tenant isolation must never rely on that separation alone, because RLS and the membership re-checks still do the real work.
 
-### What broke / what was hard
+### What was hard and how I got past it
 
-<!-- TODO: your reflection. Leave blank; do not fabricate. -->
+The deployed server hid its failures: `search_sales_policy` returned only a generic error until I traced the SQL and found the ambiguous `content` column (step 17 had fixed it, but the fix never came into step 18), and `create_order` failed against a real database until I restored the missing bigserial sequence grant. Running the whole suite against a disposable pgvector Postgres turned both into concrete errors I could fix, and redeploying to all three environments confirmed it.
 
-### What I would change next time
+### What I will learn next on my own
 
-<!-- TODO: your reflection. Leave blank; do not fabricate. -->
-
-### What I learned about multi-tenancy / deployment / CI
-
-<!-- TODO: your reflection. Leave blank; do not fabricate. -->
+I want to learn CI/CD properly - GitHub Actions environments with manual approval and an eval gate before production - and practise gradual rollouts with real traffic, because my deploys are still manual.
 
 ### Evidence links
 

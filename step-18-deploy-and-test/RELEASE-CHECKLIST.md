@@ -65,7 +65,7 @@ staging and production were deployed by hand on 2026-12-10 (see `NOTES.md`); no 
 - [ ] **Gradual deployment:** set percentage of bad version to 0% / restore previous version at 100%.
 - [ ] **Database:** rollback migration per its down/rollback notes, OR restore snapshot/backup; remember code-rollback does NOT undo schema/data changes; verify no new code writes break old version before schema rollback.
 - [ ] **Durable Objects / Queues / Workflows:** in-flight workflows continue on code change; check DLQs; drain or redrive dead-letter queues; no manual DO surgery without a plan; events are idempotent (org,eventId).
-- [ ] **Practice rollback.** Rehearse rollback in **staging** on every release cadence (or at least periodically): deploy a trivial change, roll it back, confirm service + smoke checks recover. Record the rehearsal; treat "we have rollback steps" without a recent practice run as not ready. (No rehearsal has been run here.)
+- [x] **Practice rollback.** Rehearsed in **staging** on 2026-12-10: rolled back from `b308322a` to the previous version `eb50667b` with `wrangler rollback --env staging`, confirmed smoke checks recovered (well-known doc 200, `/mcp` 401), then redeployed the latest code. Record the rehearsal on every release cadence.
 - [ ] Re-run smoke + cross-tenant checks after rollback.
 
 ## 9. What to watch in logs & traces after release
