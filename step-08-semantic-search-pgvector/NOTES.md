@@ -1,3 +1,5 @@
+Live `/mcp` URL: https://learn-mcp-step-08.faqehanoor022.workers.dev/mcp
+
 # Step 08 Notes — pgvector search (search by meaning, cite or abstain)
 
 **Live `/mcp` URL:** https://learn-mcp-step-08.faqehanoor022.workers.dev/mcp
@@ -130,11 +132,10 @@ created Hyperdrive `learn-mcp-step-08` (**query caching off**) for `stockroom_co
 + `BETTER_AUTH_URL` secrets (values not shown/stored in repo); deployed Worker `learn-mcp-step-08`;
 **ran real `@cf/baai/bge-m3` `npm run embed` + retrieval eval on Neon `step-08` + Workers AI**; live `/mcp` responds
 (401 OAuth challenge). No secrets committed; no commit/push/tag.
-**Not proven:** a live **authenticated** `/mcp` tool call in Claude/ChatGPT (no client OAuth sign-in performed);
-`npm run test:workers` blocked by `@cloudflare/vitest-plugin` + `undici` bootstrap (not step-8 logic; `test` uses Node
-pool); no `EXPLAIN`/HNSW at real corpus size; screenshots/defence not captured. 
-Still per `README.md` submission checklist: `claude.png` + `chatgpt.png` (cited answer + abstention in Claude and
-ChatGPT); project defence (`SUBMITTING.md` §10) + link; tag `step-08-done` and push; submit once through the form.
+**Not proven:** `npm run test:workers` blocked by `@cloudflare/vitest-plugin` + `undici` bootstrap (not step-8 logic; `test` uses Node
+pool); no `EXPLAIN`/HNSW at real corpus size. Screenshots added 2026-12-10 (`claude.png`, `chatgpt.png`, `chatgpt1.png`): cited
+policy answer + abstention in both clients.
+Still per `README.md` submission checklist: project defence (`SUBMITTING.md` §10) + link; submit once through the form.
 
 ## Reflection
 
