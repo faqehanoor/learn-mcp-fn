@@ -203,9 +203,10 @@ describe("closing the gaps row-level security does not cover", () => {
     expect(otherTenant).toBe(missing);                        // identical; can't tell which case it is
   });
 
-  it("no SECURITY DEFINER functions reachable by connector", async () => {
-    const r = await owner.query(`SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog','information_schema')`);
-    expect(r.rows[0].n).toBe(0);
+  it("only the two narrow billing lookups are SECURITY DEFINER", async () => {
+    // Step 20 adds exactly two, both returning ONLY org_id for a Stripe id (see 0011_billing.sql).
+    const r = await owner.query(`SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog','information_schema') ORDER BY proname`);
+    expect(r.rows.map((x: { proname: string }) => x.proname)).toEqual(["stripe_checkout_org", "stripe_subscription_org"]);
   });
 
   it("no connector-readable views unless security_invoker; no materialized views", async () => {

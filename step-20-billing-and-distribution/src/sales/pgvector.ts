@@ -46,7 +46,7 @@ export function registerVectorTools(server: McpServer, router: TenantRouter, cal
       const vec = toVectorLiteral(qvec);
       const rows = await router.forTenant(caller, async (db) => {
         const r = await db.query(
-          `SELECT document_id, line, content, p.title AS document, 1 - (embedding <=> $1::vector) AS similarity
+          `SELECT pp.document_id, pp.line, pp.content, p.title AS document, 1 - (pp.embedding <=> $1::vector) AS similarity
              FROM policy_passages pp JOIN policy_documents p USING (org_id, document_id)
             WHERE pp.org_id=$2 AND pp.embedding IS NOT NULL
             ORDER BY pp.embedding <=> $1::vector

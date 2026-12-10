@@ -134,10 +134,7 @@ guaranteed** here); reset monthly. **No checkout/promotion inside chat for a lis
 
 - **Legal**: reviewed **privacy policy + terms** with real entity, jurisdiction, contacts, DPA, retention, sub-processors,
   refund/cancellation terms, liability; publish at real URLs. (§3 are drafts; not legal advice.)
-- **Deployment**: deploy to own Cloudflare + Neon; apply `db/migrations/*.sql` incl. `0011_billing.sql`; set Wrangler
-  secrets (`BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `REQUEST_STATE_SECRET`); own D1; own
-  KV; own Hyperdrive; **Stripe test-mode** products/prices + webhook endpoint `/webhooks/stripe`; (production would
-  later move to live Stripe after test-mode review).
+- **Deployment**: ✅ deployed on 2026-12-10 to the learner's Cloudflare account (`learn-mcp-step-20`, see `NOTES.md`): own D1, KV and Hyperdrive (`step-20` Neon branch) with `db/migrations/*.sql` applied, including `0011_billing.sql`; `BETTER_AUTH_SECRET` and `REQUEST_STATE_SECRET` set as Wrangler secrets. ⬜ Still missing: **Stripe test-mode** products/prices + webhook endpoint `/webhooks/stripe` and the `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` secrets (no Stripe keys on the build machine yet); (production would later move to live Stripe after test-mode review).
 - **Stripe test-mode prices**: set `plans.stripe_price_id` in Neon for pro/team (test-mode `price_...`); **no keys
   committed**. **No real purchase was performed or claimed in this session.**
 - **Screenshots**: real captures in Claude + ChatGPT (§5); nothing fabricated here.
