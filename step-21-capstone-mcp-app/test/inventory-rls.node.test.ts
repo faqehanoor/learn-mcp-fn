@@ -1,12 +1,13 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { connect, connectorUrl, bypassUrl } from "./pg-client.js";
 
 const ORG_A = "org-demo";
 const ORG_B = "org-other";
-const READY = process.env.TEST_DB_READY === "1";
-const describeDatabase = describe.skipIf(!READY);
+const describeDatabase = describe; // already gated by db-vitest's skipIf
 const TABLES = ["inventory_suppliers", "inventory_products", "stock_levels", "stock_movements", "purchase_orders", "purchase_order_items"] as const;
 
 let connector: pg.Client;

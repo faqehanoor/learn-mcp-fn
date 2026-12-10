@@ -94,12 +94,15 @@ describe("inventory tools", () => {
       return result([{ purchase_order_id: "po-a", supplier_name: "Supplier A", status: "draft", items: [] }]);
     } };
     const server = serverWith(db);
-    const response = await call(server, "list_purchase_orders", { limit: 10 }) as { structuredContent: { rows: Array<{ purchase_order_id: string }> } };
+    const response = await call(server, "list_purchase_orders", { limit: 10 }) as { content: Array<{ text?: string }>; structuredContent: { rows: Array<{ purchase_order_id: string }> } };
     const tools = (server as unknown as { _registeredTools: Record<string, { inputSchema?: unknown }> })._registeredTools;
     const query = calls.find(({ sql }) => sql.includes("FROM purchase_orders"));
     expect(JSON.stringify(tools.list_purchase_orders.inputSchema)).not.toMatch(/orgId|org_id|userId|user_id/);
     expect(query?.sql).toContain("WHERE po.org_id=$1");
     expect(query?.params).toEqual(["company-a", 10]);
     expect(response.structuredContent.rows[0]?.purchase_order_id).toBe("po-a");
+    // The text content must carry the real PO identifier too: clients that ignore
+    // structuredContent would otherwise only see a count.
+    expect(response.content.map((part) => part.text ?? "").join("\n")).toContain("po-a");
   });
 });

@@ -3,11 +3,13 @@
     "name":  "learn-mcp-step-21",
     "main":  "src/index.ts",
     "compatibility_date":  "2026-12-03",
+    // One copy of Zod in the bundle (same as earlier steps) to avoid duplicate-zod startup failures.
+    "alias": { "zod/v4": "zod" },
     "d1_databases":  [
                          {
                              "binding":  "AUTH_DB",
                              "database_name":  "learn-mcp-step-21-auth",
-                             "database_id":  "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+                             "database_id":  "8ec76f68-1f32-4731-b0c8-cec64a052ba1",
                              "migrations_dir":  "migrations"
                          }
                      ],
@@ -19,9 +21,12 @@
     "hyperdrive":  [
                        {
                            "binding":  "HYPERDRIVE",
-                           "id":  "REPLACE_WITH_YOUR_HYPERDRIVE_CONFIG_ID"
+                           "id":  "fcc5490fdd6a4921bd4801b3eb199078"
                        }
                    ],
+    "vars": {
+        "BETTER_AUTH_URL": "https://learn-mcp-step-21.learn-mcp-step-14.workers.dev"
+    },
     "observability":  {
                           "enabled":  true
                       }

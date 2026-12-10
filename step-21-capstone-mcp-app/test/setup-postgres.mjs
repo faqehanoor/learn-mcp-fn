@@ -13,7 +13,7 @@ const migrationsDir = join(__dirname, "..", "db", "migrations");
 
 function randomPassword() { return globalThis.crypto.randomUUID().replace(/-/g, '') + globalThis.crypto.randomUUID().replace(/-/g, ''); }
 
-export const TEST_DB = "step06_test";
+export const TEST_DB = "step21_test";
 export const OWNER_PASSWORD = randomPassword(); // throwaway, generated, local test DB only
 export const CONNECTOR_PASSWORD = randomPassword(); // throwaway, generated, local test DB only
 export const BYPASS_PASSWORD = randomPassword(); // throwaway, generated, local test DB only
@@ -22,6 +22,24 @@ const ADMIN_URL =
   process.env.TEST_ADMIN_DATABASE_URL ?? "postgresql://postgres:testpass@127.0.0.1:55432/postgres";
 
 function quoteIdent(s) { return '"' + s.replace(/"/g, '""') + '"'; }
+
+// Build the test-role URLs from the admin URL's host/port so a pgvector-enabled container on another port
+// (TEST_ADMIN_DATABASE_URL) is used instead of the hard-coded default. Passwords are freshly generated.
+function testBaseUrl(user, password) {
+  const u = new URL(ADMIN_URL);
+  const port = u.port || "5432";
+  return `${u.protocol}//${user}:${password}@${u.hostname}:${port}/${TEST_DB}`;
+}
+
+// Re-create or re-use a throwaway test role. A shared local test cluster may already have the role from
+// another step's run; DROP ROLE fails while it still owns objects, so fall back to ALTER ROLE.
+async function ensureRole(admin, name, password, attributes) {
+  try {
+    await admin.query(`CREATE ROLE ${name} LOGIN NOSUPERUSER ${attributes} PASSWORD '${password}'`);
+  } catch {
+    await admin.query(`ALTER ROLE ${name} LOGIN NOSUPERUSER ${attributes} PASSWORD '${password}'`);
+  }
+}
 
 export async function setupTestDatabase() {
   const admin = new Client({ connectionString: ADMIN_URL });
@@ -33,12 +51,9 @@ export async function setupTestDatabase() {
     await admin.query(`CREATE DATABASE ${quoteIdent(TEST_DB)}`);
 
     // least-privilege OWNER role (runs migrations; owns schema; NOT superuser; NOBYPASSRLS; can create connector)
-    await admin.query(`DROP ROLE IF EXISTS stockroom_owner`).catch(() => {});
-    await admin.query(`DROP ROLE IF EXISTS stockroom_connector`).catch(() => {});
-    await admin.query(`DROP ROLE IF EXISTS stockroom_test_bypass`).catch(() => {});
-    await admin.query(`CREATE ROLE stockroom_owner LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE PASSWORD '${OWNER_PASSWORD}'`);
+    await ensureRole(admin, "stockroom_owner", OWNER_PASSWORD, "CREATEROLE");
     // TEST-ONLY role to PROVE row-level security is what isolates tenants (not our application filtering).
-    await admin.query(`CREATE ROLE stockroom_test_bypass LOGIN NOSUPERUSER BYPASSRLS PASSWORD '${BYPASS_PASSWORD}'`);
+    await ensureRole(admin, "stockroom_test_bypass", BYPASS_PASSWORD, "BYPASSRLS");
 
     const dbName = quoteIdent(TEST_DB);
     await admin.query(`GRANT CONNECT ON DATABASE ${dbName} TO stockroom_owner`);
@@ -48,7 +63,21 @@ export async function setupTestDatabase() {
     await admin.end().catch(() => {});
   }
 
-  const ownerUrl = `postgresql://stockroom_owner:${OWNER_PASSWORD}@127.0.0.1:55432/${TEST_DB}`;
+  // The `vector` extension is NOT a "trusted" extension, so only a superuser can CREATE it. In production
+  // (Neon) the branch owner installs it; in this throwaway local cluster the admin provisions it once here so
+  // migration 0008's `CREATE EXTENSION IF NOT EXISTS vector` is a no-op. Test-infra only; no product behaviour.
+  {
+    const adminDb = new Client({ connectionString: new URL(`/${TEST_DB}`, ADMIN_URL).toString() });
+    adminDb.on("error", () => {});
+    await adminDb.connect();
+    try {
+      await adminDb.query(`CREATE EXTENSION IF NOT EXISTS vector`);
+    } finally {
+      await adminDb.end().catch(() => {});
+    }
+  }
+
+  const ownerUrl = testBaseUrl("stockroom_owner", OWNER_PASSWORD);
   const db = new Client({ connectionString: ownerUrl });
   db.on("error", () => {});
   await db.connect();
@@ -90,8 +119,8 @@ export async function setupTestDatabase() {
   return {
     TEST_DB,
     ownerUrl,
-    connectorUrl: `postgresql://stockroom_connector:${CONNECTOR_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
-    bypassUrl: `postgresql://stockroom_test_bypass:${BYPASS_PASSWORD}@127.0.0.1:55432/${TEST_DB}`,
+    connectorUrl: testBaseUrl("stockroom_connector", CONNECTOR_PASSWORD),
+    bypassUrl: testBaseUrl("stockroom_test_bypass", BYPASS_PASSWORD),
   };
 }
 

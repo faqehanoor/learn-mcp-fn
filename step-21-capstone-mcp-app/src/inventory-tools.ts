@@ -10,6 +10,23 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: fal
 const manager = (role: string) => ["owner", "admin", "manager"].includes(role.toLowerCase());
 const error = (message: string) => ({ content: [{ type: "text" as const, text: message }], structuredContent: { ok: false, message } });
 
+// Text content is what every client can show the model; structuredContent is only read by clients
+// that support it (the widgets). So the records are rendered into BOTH, and the text stays a summary.
+const text = (value: string) => ({ type: "text" as const, text: value });
+/** Untrusted imported/user text on ONE line, so a name can never fake extra rows or instructions. */
+const oneLine = (value: unknown) => String(value ?? "").replace(/\r?\n/g, " ").trim();
+
+interface InventoryRow { sku: string; name: string; quantity_on_hand: number; reorder_point: number; needs_reorder: boolean }
+interface SupplierRow { name: string; contact_email: string | null; payment_terms: string }
+interface PurchaseOrderRow {
+  purchase_order_id: string;
+  status: string;
+  created_at: string | Date;
+  supplier_name: string;
+  items: Array<{ sku: string; product_name: string; quantity: number; unit_cost: string | number }>;
+}
+const day = (value: string | Date) => (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+
 /** Registers inventory tools. Tenant identity is captured from the verified caller, never tool input. */
 export function registerInventoryTools(server: McpServer, ctx: TenantDbContext, caller: Caller): void {
   const orgId = caller.orgId;
@@ -29,8 +46,9 @@ export function registerInventoryTools(server: McpServer, ctx: TenantDbContext, 
             AND ($2::text IS NULL OR p.name ILIKE '%' || $2 || '%' OR p.sku ILIKE '%' || $2 || '%')
             AND (NOT $3 OR s.quantity_on_hand <= p.reorder_point)
           ORDER BY p.name, p.product_id LIMIT $4`, [orgId, query ?? null, low_stock_only, limit],
-      )).rows);
-      return { content: [{ type: "text" as const, text: `Found ${rows.length} inventory item(s).` }], structuredContent: { ok: true, rows } };
+      )).rows as unknown as InventoryRow[]);
+      const lines = rows.map((r) => `- ${oneLine(r.name)} (${oneLine(r.sku)}): ${r.quantity_on_hand} on hand, reorder at ${r.reorder_point}${r.needs_reorder ? " - LOW STOCK" : ""}`);
+      return { content: [text(rows.length ? `Found ${rows.length} inventory item(s):\n${lines.join("\n")}` : "No inventory items match.")], structuredContent: { ok: true, rows } };
     } catch { return error("Could not list inventory. Retry later."); }
   });
 
@@ -44,7 +62,7 @@ export function registerInventoryTools(server: McpServer, ctx: TenantDbContext, 
       const metrics = await forTenant(ctx, async (db) => (await db.query(
         `SELECT count(*)::int AS product_count, count(*) FILTER (WHERE s.quantity_on_hand <= p.reorder_point)::int AS low_stock_count, coalesce(sum(s.quantity_on_hand),0)::int AS units_on_hand FROM inventory_products p JOIN stock_levels s USING (org_id,product_id) WHERE p.org_id=$1 AND p.active=true`, [orgId],
       )).rows[0] ?? { product_count: 0, low_stock_count: 0, units_on_hand: 0 });
-      return { content: [{ type: "text" as const, text: "Inventory overview ready." }], structuredContent: { ok: true, ...metrics } };
+      return { content: [text(`Products: ${metrics.product_count}; low stock: ${metrics.low_stock_count}; units on hand: ${metrics.units_on_hand}.`)], structuredContent: { ok: true, ...metrics } };
     } catch { return error("Could not load inventory overview. Retry later."); }
   });
   server.registerTool("list_suppliers", {
@@ -54,8 +72,9 @@ export function registerInventoryTools(server: McpServer, ctx: TenantDbContext, 
     try {
       const rows = await forTenant(ctx, async (db) => (await db.query(
         "SELECT supplier_id, name, contact_email, payment_terms FROM inventory_suppliers WHERE org_id=$1 AND active=true ORDER BY name LIMIT $2", [orgId, limit],
-      )).rows);
-      return { content: [{ type: "text" as const, text: `Found ${rows.length} supplier(s).` }], structuredContent: { ok: true, rows } };
+      )).rows as unknown as SupplierRow[]);
+      const lines = rows.map((s) => `- ${oneLine(s.name)} | contact: ${oneLine(s.contact_email) || "none"} | terms: ${oneLine(s.payment_terms)}`);
+      return { content: [text(rows.length ? `Found ${rows.length} supplier(s):\n${lines.join("\n")}` : "No suppliers for this company.")], structuredContent: { ok: true, rows } };
     } catch { return error("Could not list suppliers. Retry later."); }
   });
 
@@ -81,8 +100,22 @@ export function registerInventoryTools(server: McpServer, ctx: TenantDbContext, 
           GROUP BY po.org_id, po.purchase_order_id, s.name
           ORDER BY po.created_at DESC, po.purchase_order_id
           LIMIT $2`, [orgId, limit],
-      )).rows);
-      return { content: [{ type: "text" as const, text: `Found ${rows.length} purchase order(s).` }], structuredContent: { ok: true, rows } };
+      )).rows as unknown as PurchaseOrderRow[]);
+      const lines = rows.map((po) => {
+        const items = po.items ?? [];
+        const itemLines = items.map((i) => {
+          const qty = Number(i.quantity);
+          const unit = Number(i.unit_cost);
+          const lineTotal = Number.isFinite(qty * unit) ? ` = ${(qty * unit).toFixed(2)}` : "";
+          return `  - ${oneLine(i.product_name)} (${oneLine(i.sku)}) x${i.quantity} @ ${oneLine(i.unit_cost)}${lineTotal}`;
+        });
+        const totals = items.map((i) => Number(i.quantity) * Number(i.unit_cost));
+        const total = totals.length > 0 && totals.every((n) => Number.isFinite(n))
+          ? `\n  total: ${totals.reduce((a, b) => a + b, 0).toFixed(2)}`
+          : "";
+        return `- PO ${oneLine(po.purchase_order_id)}\n  date: ${day(po.created_at)} | supplier: ${oneLine(po.supplier_name)} | status: ${oneLine(po.status)}\n  items:\n${itemLines.join("\n") || "  (no items)"}${total}`;
+      });
+      return { content: [text(rows.length ? `Found ${rows.length} purchase order(s):\n${lines.join("\n")}` : "No purchase orders for this company.")], structuredContent: { ok: true, rows } };
     } catch { return error("Could not list purchase orders. Retry later."); }
   });
 

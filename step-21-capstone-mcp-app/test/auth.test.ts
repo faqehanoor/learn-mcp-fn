@@ -16,7 +16,7 @@ describe("Better Auth D1 + organization + roles", () => {
   it("org_id + sub, no token role; membership/role re-read every request", async () => {
     await seed("org-a", "user-a", "admin");
     let c = await resolveCaller({ sub: "user-a", org_id: "org-a", role: "member" });
-    expect(c).toEqual({ userId: "user-a", orgId: "org-a", role: "admin" });
+    expect(c).toMatchObject({ userId: "user-a", orgId: "org-a", role: "admin", tier: "shared" });
     await env.AUTH_DB.prepare(`UPDATE member SET role='member' WHERE organizationId='org-a' AND userId='user-a'`).run();
     c = await resolveCaller({ sub: "user-a", org_id: "org-a", role: "admin" });
     expect(c?.role).toBe("member");

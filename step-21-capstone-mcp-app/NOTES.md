@@ -1,65 +1,49 @@
-﻿Live `/mcp` URL: **Pending deployment.** No live endpoint is claimed.
+# Notes
 
-# Step 21 - Stockroom Inventory capstone notes
+- Deployed Worker URL: `https://learn-mcp-step-21.learn-mcp-step-14.workers.dev/mcp` (latest Version ID `e1d748bd-c7f9-4334-a16f-b393ddc9d4b9`), on its own Neon branch `step-21-demo` (`br-frosty-rice-bearlgtq`) through Hyperdrive `learn-mcp-step-21-demo` (`fcc5490fdd6a4921bd4801b3eb199078`, caching off), D1 `learn-mcp-step-21-auth`.
+- Client evidence: real screenshots are in this folder (see "Client evidence" below).
+- Company name used for testing: the single Better Auth org in D1 (`Nkn6ZY2ngsvC7kfxaTetyMf3Qd2uOrv2`) is demo Alpha; `org-demo-beta` is a fictional second company. Note: Neon's `neondb_owner` has BYPASSRLS, so owner-side checks cannot prove RLS - use the connector role.
+- Extras chosen (at least 2):
+  - `reference-data-and-starter-prompts` (extra): `inventory://suppliers` and `inventory://catalog` read-only resources plus a `weekly_stock_check` starter prompt. Tenant-scoped via `forTenant` (no org/user input). Fallback: the same data is available through `list_inventory`/supplier tools for clients without resources/prompts support.
+  - `weekly-reorder-review-skill` (extra): shared `weekly-reorder-review` skill plus a per-company `company-playbook` (reorder rules + approvers) stored as plain quoted data, admin-only `update_company_playbook`. Per-company content is private-cached; the company comes from the signed-in token only. Fallback: the weekly-stock-check prompt and tools still work without the Skills extension.
 
-## Local implementation status
+## Client evidence
 
-- The Step 21 Worker now exposes the inventory core only: inventory search, stock KPIs, suppliers, purchase-order history, reasoned stock adjustments, and draft purchase-order creation.
-- Inventory tables are normalized across products, stock levels, suppliers, stock movements, purchase orders and their line items. Migration `0012_inventory.sql` forces row-level security and seeds two demo companies.
-- Company identity is taken from the verified Better Auth caller. Inventory queries bind that company in a tenant transaction and also filter by `org_id`.
-- The stock table, reorder form, purchase-order card and KPI dashboard are registered as MCP App resources. The reorder form loads the signed-in company's inventory and suppliers through MCP tools, then calls the server to create a draft.
-- Step 21's runtime no longer registers the inherited sales, skills, billing or per-user Durable Object tools. Their copied source and numbered migrations remain in this working folder as legacy material; they are not selected extras for this inventory product.
+Real captures from the connected MCP app.
 
-## Architecture
+### Claude
 
-```mermaid
-flowchart LR
-  Client[Claude / ChatGPT] -->|OAuth token + MCP /mcp| Worker[Cloudflare Worker]
-  Worker --> Auth[Better Auth + D1 membership]
-  Worker -->|verified company context| Router[Tenant router]
-  Router -->|transaction + app.tenant_id| Neon[Neon + forced row-level security]
-  Worker -->|tool result + ui resource| Widget[Inventory MCP App widgets]
-  Widget -->|standard callServerTool| Worker
-```
+![Claude connector screenshot](claude.png)
+![Claude connector screenshot](claude1.png)
+![Claude connector screenshot](claude2.png)
 
-## Local setup
+### ChatGPT
 
-1. Use Node.js 24, then run `npm ci` from this folder.
-2. Keep local-only OAuth and Postgres values in ignored `.dev.vars`; use disposable local services and never copy production credentials into this file.
-3. Set the local D1 and Hyperdrive bindings in `wrangler.jsonc`, then apply D1 migrations with `npm run db:migrate:local` and the Neon migrations with `npm run db:migrate` against a disposable local database.
-4. Run `npm run typecheck`, `npm test`, `npm run test:workers`, and `npm run build:widgets`; the database suite needs the isolated Postgres setup in `test/setup-postgres.mjs`.
-5. Start `npm run dev` and connect a local MCP client. Deployment values and a public URL remain unset.
+![ChatGPT connector screenshot](chatgpt.png)
+![ChatGPT connector screenshot](chatgpt1.png)
+![ChatGPT connector screenshot](chatgpt2.png)
 
-These steps describe the current inherited migration runner, which still applies the earlier numbered sales migrations before the inventory migration. Those tables are not exposed by the Step 21 MCP runtime and should be separated before production use.
+## Why omitted / trade-offs
+- Durable Objects / Queues / Workflows / Tasks / live sync: not needed for the single-manager inventory core; would add bindings/cost/failure modes. The reorder form is a draft (never auto-sent); real send/approval workflow is a justified next extra.
+- Payments: out of scope for this inventory product; would require Stripe secrets and billing UI.
+- Generative UI beyond 4 widgets: kept to the required inventory views to stay within the small approved widget set.
 
-## Three-minute demo plan (not recorded)
+## Security review
+- Tenant identity comes only from the verified caller/token (`caller.orgId` / `tenant.ts`); no org/user IDs accepted as tool input.
+- Business tables have forced RLS (`db/migrations/0006_row_level_security.sql`, `0012_inventory.sql`); tenant context set per transaction via `forTenant`.
+- Secrets are not committed (`.dev.vars` git-ignored; secrets via `wrangler secret put`).
+- Confirm-before-write: `create_purchase_order` / `receive_stock` / `adjust_stock` are drafts/explicit writes with confirmations in the UI flow; destructive admin actions remain role-gated.
 
-1. **0:00-0:30:** connect the client and ask for the inventory overview; show the KPI widget.
-2. **0:30-1:05:** ask which products need reordering; show the stock table and low-stock list.
-3. **1:05-2:10:** use the reorder form to create a draft for a listed supplier and product; show the confirmation and state clearly that no order was sent.
-4. **2:10-2:40:** list purchase orders and show the saved draft and its line item.
-5. **2:40-3:00:** explain that company identity comes from OAuth membership and that inventory rows are protected by tenant transactions and forced RLS.
+## What still needs real-world verification (cannot be fabricated)
+- Real Neon branch + Hyperdrive config (caching off) for step 21, then `npm run db:migrate` and deploy.
+- Live Claude + ChatGPT connector screenshots are captured (see the files above); the demo video and defence video are still to record.
+- Real client discovery/demo/acceptance notes in `CLIENT.md` and a real monthly price decision.
+- Eval run output/screenshots after deploy (script exists: `npm run eval`).
 
-Record this only after the app runs in a supported client; replace this plan with the actual demo link after recording.
+## Practice answers (with AI help)
+1. C  2. D  3. A  4. C  5. B  6. D  7. A  8. B  9. D  10. A
 
-## Extras and client need
-
-No extras have been selected. The bootcamp brief gives possible distributor use cases, but there is no actual client discovery confirming which apply to this project or what cost is acceptable. Do not claim that billing, CSV stock-count imports, approval workflows, Tasks, Events, semantic search or enterprise databases are part of this product. Select extras only after a real client or classmate confirms the need, fallback and budget.
-
-## Local verification
-
-- `npm run typecheck`: passed. Wrangler emitted a log-file permission warning, but generated bindings and TypeScript checking completed with exit code 0.
-- `npm run test -- test/inventory-tools.node.test.ts test/inventory-rls.node.test.ts`: 6 passed, 4 skipped. The RLS tests were skipped because local Postgres was unavailable (`ECONNREFUSED 127.0.0.1:55432`).
-- `npm run build:widgets`: blocked here. esbuild cannot read an ancestor directory outside the permitted workspace and then cannot resolve the widget entry point; no successful widget build is claimed.
-- `npm run test:workers`: blocked here. The Cloudflare test pool could not analyze the Worker entry point under the same esbuild filesystem restriction and failed to start workerd workers (`write EOF`).
-- `.github/workflows/ci.yml` now defines Node 24 typecheck, widget build, Node/Postgres tests and Workers tests. It has not run in GitHub.
-
-## External work still required
-
-No D1 or Neon resources were provisioned, no migration was applied to a real account, and no deployment or client test was performed. Add the live URL only after a real deployment. Run the full database suite with disposable local Postgres, then test both target clients, capture genuine screenshots, record the demo and defence, complete CLIENT.md from an actual discovery conversation, and add real setup/cost/pricing details. A defensible monthly price cannot be set before a client scope and measured service costs exist.
-
-## Reflection - complete in your own words
-
-- What I learned:
-- What was hard and how I got past it:
-- What I will learn next on my own:
+## Reflection (draft)
+- Learned: shipping a capstone means proving the core loop (list low stock -> explain -> draft PO) plus tenant isolation, not adding features.
+- Hardest: keeping identity tenant-scoped everywhere (tools/widgets/skills/resources) and making DB-backed tests skip cleanly when local Postgres isn't running.
+- Next: deploy to a real step-21 Neon branch, run the eval, and collect real Claude/ChatGPT evidence + client acceptance.

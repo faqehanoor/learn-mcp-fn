@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { tenantObjectName, AuthError } from "../src/tenant/tenant.js";
-import { RATE_MAX_WRITES, RATE_WINDOW_MS } from "../src/user-state.js";
+import { RATE_MAX_WRITES, RATE_WINDOW_MS } from "../src/user-state-constants.js";
 
 describe("Step 15 isolation and rate-limit constants", () => {
   it("uses verified org+user for Durable Object name; no tool input", () => {

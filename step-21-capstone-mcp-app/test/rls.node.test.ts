@@ -1,7 +1,9 @@
 // Step 06 — ROW-LEVEL SECURITY data matrix (book lesson 19.12) + least-privilege roles + lesson-19.10 gaps.
 // Acts as Company A (org-demo) as the CONNECTOR role against EVERY business table; must find nothing of Company B (org-other).
 // Cross-tenant reads/writes are denied by the DATABASE, not just application code. RLS is FORCED on every business table.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { connect, connectorUrl, ownerUrl, bypassUrl } from "./pg-client.js";
@@ -203,9 +205,19 @@ describe("closing the gaps row-level security does not cover", () => {
     expect(otherTenant).toBe(missing);                        // identical; can't tell which case it is
   });
 
-  it("no SECURITY DEFINER functions reachable by connector", async () => {
-    const r = await owner.query(`SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog','information_schema')`);
-    expect(r.rows[0].n).toBe(0);
+  it("only the narrow audited Stripe lookup SECURITY DEFINER functions are reachable by connector", async () => {
+    // Step 21 keeps the two narrow billing lookups (session/subscription -> org_id only) as audited
+    // SECURITY DEFINER functions granted to the connector. No other SECURITY DEFINER function may exist.
+    const r = await owner.query(
+      `SELECT n.nspname AS schema, p.proname AS name
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog','information_schema')
+        ORDER BY 1,2`,
+    );
+    expect(r.rows).toEqual([
+      { schema: "public", name: "stripe_checkout_org" },
+      { schema: "public", name: "stripe_subscription_org" },
+    ]);
   });
 
   it("no connector-readable views unless security_invoker; no materialized views", async () => {

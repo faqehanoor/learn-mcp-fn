@@ -2,6 +2,8 @@
 // Draft + rate-limit state are NOT in Neon/KV; submit_draft writes Neon via create_order AFTER this object returns.
 import { DurableObject } from "cloudflare:workers";
 import type { EventSubscription, LastThresholdSent } from "./events/subscriptions.js";
+import { RATE_MAX_WRITES, RATE_WINDOW_MS } from "./user-state-constants.js";
+export { RATE_MAX_WRITES, RATE_WINDOW_MS };
 
 export interface DraftItem { productId: string; quantity: number; }
 export interface DraftOrder { customerId: string | null; items: DraftItem[]; updatedAt: number; }
@@ -11,8 +13,6 @@ export interface RateLimitResult { allowed: boolean; remaining: number; retryAft
 const DRAFT_KEY = "draft";
 const RATE_KEY = "rate-limit";
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
-export const RATE_WINDOW_MS = 60_000;
-export const RATE_MAX_WRITES = 20;
 
 interface RateState { windowStart: number; count: number; }
 

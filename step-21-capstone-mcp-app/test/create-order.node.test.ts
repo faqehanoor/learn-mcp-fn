@@ -1,5 +1,7 @@
 // Step 06 — create_order: strict validation + atomic all-or-nothing transaction + tenant scoping.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe as baseDescribe, expect, it } from "vitest";
+import { testDatabaseAvailable } from "./db-vitest.js";
+const describe = baseDescribe.skipIf(!testDatabaseAvailable);
 import type pg from "pg";
 import { forTenant } from "../src/sales/db.js";
 import { createOrder, OrderValidationError } from "../src/sales/sales.js";

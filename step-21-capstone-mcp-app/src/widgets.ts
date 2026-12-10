@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// MCP Apps: the four inventory widgets as `ui://` resources, linked from tools via _meta.ui.resourceUri.
+// Standard @modelcontextprotocol/ext-apps only; the server re-checks the caller's company for every tool call.
+// Widget HTML is bundled at build time (src/widget-html.generated.ts): Workers have no project filesystem at runtime.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { WIDGET_HTML } from "./widget-html.generated.js";
 
 export function registerWidgets(server: McpServer): void {
   const entries = [
@@ -12,8 +14,7 @@ export function registerWidgets(server: McpServer): void {
   ] as const;
   for (const [name, uri, file] of entries) {
     registerAppResource(server, name, uri, {}, async () => {
-      let html = "<!doctype html><meta charset=\"utf-8\"><p>Widget bundle not built; run npm run build:widgets.</p>";
-      try { html = readFileSync(join(process.cwd(), "widgets", "dist", `${file}.html`), "utf8"); } catch { /* Local build may not have run yet. */ }
+      const html = WIDGET_HTML[file] ?? "<!doctype html><meta charset=\"utf-8\"><p>Widget bundle not built; run npm run build:widgets.</p>";
       return { contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html }] };
     });
   }
