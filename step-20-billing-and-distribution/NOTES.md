@@ -34,7 +34,7 @@ Live `/mcp` URL: **https://learn-mcp-step-20.learn-mcp-step-14.workers.dev/mcp**
 ## Known limitations / what's still missing
 
 - Stripe test mode is now configured on the deployed Worker (prices + webhook endpoint, see above), but **no real test-mode purchase has been completed yet**: open the connector, call `upgrade_plan`, pay with test card `4242 4242 4242 4242` on Stripe's page, and confirm the webhook applies the plan. A Stripe key had been pasted into `.dev.vars.example` (a committed file); it was moved to the git-ignored `.dev.vars` and the example restored to placeholders before anything was committed.
-- Screenshots (`claude.png`, `chatgpt.png` showing a limit reached and `get_my_plan` after a test-mode upgrade) and the project defence are still to be captured in the clients.
+- Screenshots are committed in this folder: `claude.png`, `claude1.png`, `chatgpt.png` to `chatgpt5.png` (plan/usage widget, Stripe upgrade flow, and tool calls after upgrading). The project defence is still to be recorded.
 - See `DISTRIBUTION.md` "What's still missing" for the directory-submission gaps (legal review, test account, widget polish).
 
 ## Practice questions
