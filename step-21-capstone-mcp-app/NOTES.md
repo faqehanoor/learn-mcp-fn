@@ -42,6 +42,14 @@ Real captures from the connected MCP app.
 - Real client discovery/demo/acceptance notes in `CLIENT.md` and a real monthly price decision.
 - A recorded eval run: `evals/inventory-intents.json` defines the expected tool and screen per prompt, but no model or client run has been recorded yet.
 
+## Evaluation status (2026-12-11)
+- `evals/inventory-intents.json`: 25 defined cases (25 unique IDs); 6/6 expected tool names and 4/4 screen URIs validated against the implementation.
+- Executed: 0; passed: 0; failed: 0; skipped: 25 (not executed; evaluation runner unavailable).
+- Blocker: no automated MCP client/model evaluation harness exists for this file.
+- Next action: run the 25 prompts through real Claude/ChatGPT clients and record the actual selected tools, screens and outcomes.
+- Data safety: no production database was accessed during this evaluation audit. A separate earlier tenant-isolation investigation queried the demo database branch using read-only SELECT statements in a read-only session.
+- No evaluation results are claimed until actual execution is completed.
+
 ## Practice answers (with AI help)
 1. C  2. D  3. A  4. C  5. B  6. D  7. A  8. B  9. D  10. A
 
