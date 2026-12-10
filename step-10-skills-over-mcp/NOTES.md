@@ -1,4 +1,5 @@
 **Live MCP URL:** https://learn-mcp-step-10.faqehanoor022.workers.dev/mcp
+**Defence video:** https://youtu.be/YtzIf-X3omU
 
 # Step 10 Notes - Skills over MCP (shared + per-company skills)
 

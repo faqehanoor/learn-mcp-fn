@@ -3,6 +3,7 @@ https://learn-mcp-step-04.faqehanoor022.workers.dev/mcp
 # Step 04 — Auth: Better Auth, companies and roles
 
 **Live `/mcp` URL:** `https://learn-mcp-step-04.faqehanoor022.workers.dev/mcp`
+**Defence video:** https://youtu.be/YtzIf-X3omU
 **Worker:** `learn-mcp-step-04` (Cloudflare Workers)
 **Server:** `stockroom-inventory-step-04` v`0.0.0`
 **Transport:** MCP Streamable HTTP at `/mcp`, protocol `2026-07-28`. `createMcpHandler` is created once at module scope; each request builds its own `McpServer` from the verified caller.

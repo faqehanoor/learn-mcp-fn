@@ -3,6 +3,7 @@ Live `/mcp` URL: https://learn-mcp-step-08.faqehanoor022.workers.dev/mcp
 # Step 08 Notes — pgvector search (search by meaning, cite or abstain)
 
 **Live `/mcp` URL:** https://learn-mcp-step-08.faqehanoor022.workers.dev/mcp
+**Defence video:** https://youtu.be/YtzIf-X3omU
 (OAuth-protected: responds `401 missing authorization header` + `WWW-Authenticate` without a token; full live tool
 calls require signing in / granting a token, not shown here. Worker `learn-mcp-step-08`, Neon `step-08`.)
 

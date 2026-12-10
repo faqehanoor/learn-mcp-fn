@@ -1,4 +1,5 @@
 Live `/mcp` URL: **https://learn-mcp-step-18.learn-mcp-step-14.workers.dev/mcp** (dev environment, deployed 2026-12-10)
+Defence video: https://youtu.be/YtzIf-X3omU
 
 # NOTES - Step 18
 

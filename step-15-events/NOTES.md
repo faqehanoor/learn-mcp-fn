@@ -1,4 +1,5 @@
 ﻿Live `/mcp` URL: **https://learn-mcp-step-15.learn-mcp-step-14.workers.dev/mcp** (deployed 2026-12-09)
+Defence video: https://youtu.be/YtzIf-X3omU
 
 # Step 15 implementation notes
 
