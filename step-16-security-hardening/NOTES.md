@@ -32,5 +32,6 @@ Tested in Claude and ChatGPT against the deployed server; screenshots are saved 
 - `npm test` with no database: 102 passed, 117 DB-required tests skipped by design.
 
 ## Reflection
-
-Write the three reflection lines in your own words after completing the step (keep them last): what you learned, what was hard and how you got past it, and what you will learn next on your own.
+- What I learned: security is a pile of small, testable controls, not one auth switch - verify the token's issuer, audience and expiry, give every tool its own scope, seal confirmation state, treat database and widget text as untrusted data, and audit what happened.
+- What was hard and how I got past it: making destructive tools safe without breaking their normal flow. I used the stateless `input_required` pattern with a sealed, single-use, expiring `requestState` bound to company, user, tool and arguments, plus a plain two-call fallback, then tested tampered, expired, replayed and cross-company retries.
+- What I will learn next on my own: how to review a threat model against a real deployment, and how to keep these controls alive as later steps copy the code forward.

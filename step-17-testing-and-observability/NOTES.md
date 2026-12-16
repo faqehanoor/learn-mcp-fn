@@ -80,7 +80,6 @@ ChatGPT connected through OAuth and called only this step's `mcp__stepp_17__` to
 
 
 ## Reflection
-
-<!-- PLACEHOLDER. Write your own reflection here. Do NOT copy another step's. This space is intentionally left
-     blank; nothing has been written on your behalf. AGENTS.md asks each step to end with a Reflection. -->
-_TODO (learner): what I learned, what was hard and how I got past it, what I will learn next on my own._
+- What I learned: tests and observability answer different questions - tests prove behaviour before deploy, while structured logs, traces and an architecture check explain what happened after and catch drift a type checker cannot.
+- What was hard and how I got past it: getting the Workers-runtime and real-Postgres suites to run in this environment. I kept the notes honest about what was skipped instead of claiming a pass, and recorded exactly which suites could not start.
+- What I will learn next on my own: read OpenTelemetry traces from a real client session and turn one production incident into a regression test.

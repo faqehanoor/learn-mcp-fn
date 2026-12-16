@@ -2,9 +2,11 @@
 // which company a token speaks for. Admin-only writes re-check current membership + admin role on the DB every call.
 // Per-company settings: Neon (RLS) + Workers KV cache under tenantKey(ctx,'settings'); cache cleared on update.
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { AuthError, isAdminRole, getCurrentMember, tenantKey, tenantSettingsKey, type TenantContext } from "../tenant/tenant.js";
 import type { TenantRouter } from "../tenant/router.js";
+import { requireConfirmation, ConfirmationInputFields, type ConfirmationDeps } from "../security/confirm-tool.js";
+import { actorFromContext } from "../security/actor.js";
 
 export type TenantCtx = TenantContext & { tier?: TenantContext["tier"]; databaseBindingName?: string };
 
@@ -34,7 +36,7 @@ export const UpdateCompanySettingsOutput = CompanySettingsSchema;
 export const InviteMemberInput = z.object({ email: z.string().email().max(320), role: z.enum(["admin", "member"]).optional().default("member") }).strict();
 export const InviteMemberOutput = z.object({ invitationId: z.string(), email: z.string(), role: z.string(), status: z.string(), note: z.string() }).strict();
 
-export const RemoveMemberInput = z.object({ memberId: z.string().min(1).max(200).describe("Member id (from list_company_members), NOT org_id/user_id") }).strict();
+export const RemoveMemberInput = z.object({ memberId: z.string().min(1).max(200).describe("Member id (from list_company_members), NOT org_id/user_id"), ...ConfirmationInputFields }).strict();
 export const RemoveMemberOutput = z.object({ removedMemberId: z.string(), ok: z.literal(true) }).strict();
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -75,7 +77,7 @@ async function requireAdmin(authDb: D1Database, ctx: TenantContext): Promise<voi
 }
 
 // --------------------------------------------------------------- registration ----
-export function registerCompanyTools(server: McpServer, authDb: D1Database, kv: KVNamespace, router: TenantRouter, caller: TenantCtx): void {
+export function registerCompanyTools(server: McpServer, authDb: D1Database, kv: KVNamespace, router: TenantRouter, caller: TenantCtx, sec: ConfirmationDeps): void {
   const ctx = toTenantContext(caller);
 
   server.registerTool("list_my_companies", {
@@ -157,8 +159,18 @@ export function registerCompanyTools(server: McpServer, authDb: D1Database, kv: 
     description:
       "ADMIN ONLY. Remove a member from the caller's company. A removed member loses access on their NEXT call (membership is re-checked against the DB every request). No org/user IDs accepted (member id only); members get a 403-style error.",
     inputSchema: RemoveMemberInput, outputSchema: RemoveMemberOutput, annotations: ADMIN_DESTRUCTIVE,
-  }, async (args) => {
+  }, async (args, callCtx: ServerContext) => {
     try {
+      await requireAdmin(authDb, ctx);
+      // DESTRUCTIVE: removing a member revokes access. Sealed confirmation required; nothing happens before this passes.
+      const gate = await requireConfirmation({
+        server, ctx: callCtx, codec: sec.codec, actor: actorFromContext(callCtx), tool: "remove_member",
+        bindingArgs: { memberId: args.memberId }, requiredPhrase: `remove member ${args.memberId}`,
+        message: `Remove member ${args.memberId} from your company? They lose access on their next call. Type exactly: remove member ${args.memberId}`,
+        fallbackState: args.confirmation, fallbackPhrase: args.confirm, nonceStore: sec.nonceStore ?? null,
+      });
+      if (!gate.proceed) return gate.result;
+      // Re-check admin again right before the deletion (authority at run time).
       await requireAdmin(authDb, ctx);
       // can't remove yourself out of admin silently; can't remove from another org; scoped to caller's org
       await authDb.prepare(`DELETE FROM member WHERE id = ? AND organizationId = ?`).bind(args.memberId, ctx.orgId).run();

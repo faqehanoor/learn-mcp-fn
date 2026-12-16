@@ -10,6 +10,7 @@ import { callerFrom, resolveCaller, toAuthInfo, asTenantContext, type AccessToke
 import { registerListCompanyMembers } from "./tools/list-company-members.js";
 import { registerSalesTools } from "./sales/sales.js";
 import { registerCompanyTools } from "./tools/company.js";
+import { createConfirmationCodec } from "./security/confirm.js";
 import { registerVectorTools } from "./sales/pgvector.js";
 import { getCurrentMember, isAdminRole, tenantObjectName } from "./tenant/tenant.js";
 import type { AiLike } from "./sales/embed.js";
@@ -29,7 +30,7 @@ const ROUTE = "/mcp";
 
 export { UserState } from "./user-state.js";
 
-interface Step11Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; }
+interface Step11Env extends AuthEnv, RouterEnv { HYPERDRIVE: HyperdriveLike; SETTINGS_KV: KVNamespace; AI: AiLike; DURABLE_OBJECT: DurableObjectNamespace<UserState>; /** Wrangler secret: >=32 bytes; seals confirmation requestState. Falls back to a domain-separated auth secret. */ CONFIRMATION_SECRET?: string; }
 
 // Read-only lookup of a registered OAuth client's display name from D1 (never trusts client-supplied names).
 async function lookupClientName(env: Step11Env, clientId: string): Promise<string | null> {
@@ -42,7 +43,13 @@ async function lookupClientName(env: Step11Env, clientId: string): Promise<strin
 
 function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env): McpServer {
   const caller: Caller = callerFrom(authInfo);
-  const server = new McpServer(SERVER_INFO, { capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false }, prompts: { listChanged: false } } });
+  // Sealed confirmation requestState: HMAC secret from env, never logged; fail closed if missing/too short.
+  const codec = createConfirmationCodec(env.CONFIRMATION_SECRET ?? `confirmation:${env.BETTER_AUTH_SECRET}`);
+  const server = new McpServer(SERVER_INFO, {
+    capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false }, prompts: { listChanged: false } },
+    // Verify every echoed multi-round-trip requestState (HMAC + expiry + company/user bind) before any handler runs.
+    requestState: { verify: async (state, ctx) => codec.verify(state, ctx) },
+  });
 
   const router = createTenantRouter(env);
   const tenant = asTenantContext(caller);
@@ -63,7 +70,7 @@ function makeServer(authInfo: Parameters<typeof callerFrom>[0], env: Step11Env):
   registerEventsProtocol(server, { authDb: env.AUTH_DB, tenant, connect, state: eventState });
 
   // Step 07 company tools (tenant-scoped; admin re-checked; KV cache tenant-scoped; reconnect to switch company)
-  registerCompanyTools(server, env.AUTH_DB, env.SETTINGS_KV, router, tenant);
+  registerCompanyTools(server, env.AUTH_DB, env.SETTINGS_KV, router, tenant, { codec, nonceStore: env.SETTINGS_KV });
   // Step 08 pgvector
   registerVectorTools(server, router, tenant, env.AI, async (c) => { const m = await getCurrentMember(env.AUTH_DB, c); return isAdminRole(m.role); });
   // Step 09 MCP Apps

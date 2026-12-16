@@ -32,6 +32,10 @@ Real captures from the connected MCP app.
 - Payments: out of scope for this inventory product; would require Stripe secrets and billing UI.
 - Generative UI beyond 4 widgets: kept to the required inventory views to stay within the small approved widget set.
 
+## Required reading: what I would sell first
+
+The service I would sell first is the reorder draft, not the dashboard or the search. A distributor's operations manager already reorders every week, and turning a low-stock alert into a ready-to-approve purchase order is the one workflow where the app saves measurable time instead of only showing data. The buyer is the operations manager (or the owner) of a small distributor with one to five warehouses, who still wants to approve every order before it is sent. I would price it at **$0.75 per accepted draft purchase order**, with a $99 monthly minimum and 20 free drafts, because one draft costs a Worker request plus a few small D1 and Neon queries (well under $0.05 at this scale) while replacing roughly half an hour of manual supplier lookup and line entry. This is a proposal to test in discovery, not an agreed price: `CLIENT.md` records that no commercial agreement or confirmed pricing exists yet.
+
 ## Security review
 - Tenant identity comes only from the verified caller/token (`caller.orgId` / `tenant.ts`); no org/user IDs accepted as tool input.
 - Business tables have forced RLS (`db/migrations/0006_row_level_security.sql`, `0012_inventory.sql`); tenant context set per transaction via `forTenant`.
@@ -53,7 +57,7 @@ Real captures from the connected MCP app.
 ## Practice answers (with AI help)
 1. C  2. D  3. A  4. C  5. B  6. D  7. A  8. B  9. D  10. A
 
-## Reflection (draft)
+## Reflection
 - Learned: shipping a capstone means proving the core loop (list low stock -> explain -> draft PO) plus tenant isolation, not adding features.
 - Hardest: keeping identity tenant-scoped everywhere (tools/widgets/skills/resources) and making DB-backed tests skip cleanly when local Postgres isn't running.
 - Next: record the demo and defence videos, run the intent eval in real clients, and collect client acceptance.
